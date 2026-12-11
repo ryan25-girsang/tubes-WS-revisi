@@ -1,0 +1,556 @@
+<?php
+
+namespace App\Semantic;
+
+class Nl2Sparql
+{
+    public const SDP = 'https://museumsumatera.id/ontology#';
+    public const RES = 'https://museumsumatera.id/resource/';
+
+    public const PREFIXES = <<<'SPARQL'
+PREFIX sdp:  <https://museumsumatera.id/ontology#>
+PREFIX res:  <https://museumsumatera.id/resource/>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX xsd:  <http://www.w3.org/2001/XMLSchema#>
+SPARQL;
+
+    public const MAX_LIMIT = 50;
+
+    private const KELAS = [
+        'Museum', 'StateMuseum', 'SiteMuseum', 'PrivateMuseum',
+        'Province', 'City', 'Theme', 'Era', 'Chapter',
+        'Exhibit', 'Image', 'ImageDetail', 'Source',
+    ];
+
+    private const OBJECT_PROPERTIES = [
+        'hasImage', 'imageOfMuseum', 'hasExhibit', 'exhibitOfMuseum',
+        'hasSource', 'sourceOfMuseum', 'imageDetail', 'relatedMuseum',
+        'locatedInProvince', 'locatedInCity', 'hasTheme', 'hasEra', 'chapter',
+    ];
+
+    private const DATA_PROPERTIES = [
+        'establishedYear', 'description', 'address', 'latitude', 'longitude',
+        'verificationStatus', 'history',
+        'chapterIndex', 'chapterTitle',
+        'exhibitIndex', 'exhibitTitle', 'exhibitDescription', 'exhibitPeriod',
+        'exhibitOrigin', 'exhibitMaterial', 'exhibitHighlight',
+        'imageIndex', 'imageUrl', 'imageAlt', 'imageCaption', 'imageTitle',
+        'imageBackground', 'imagePeriod', 'imageCredit', 'imageLicense', 'imageLicenseUrl',
+        'detailIndex', 'detailText',
+        'sourceIndex', 'sourceLabel', 'sourceUrl',
+    ];
+
+    private const LABEL_POLA = [
+        1 => 'Museum di provinsi',
+        2 => 'Museum bertema',
+        3 => 'Jumlah museum per provinsi',
+        4 => 'Provinsi dengan museum terbanyak',
+        5 => 'Tahun berdiri museum',
+        6 => 'Museum terkait',
+    ];
+
+    private array $kosakata;
+
+    public function __construct()
+    {
+        $this->kosakata = array_merge(
+            array_map(fn (string $k): string => self::SDP.$k, self::KELAS),
+            array_map(fn (string $p): string => self::SDP.$p, self::OBJECT_PROPERTIES),
+            array_map(fn (string $p): string => self::SDP.$p, self::DATA_PROPERTIES),
+        );
+    }
+
+    public function jawab(string $pertanyaan, callable $run): array
+    {
+        $pertanyaan = trim($pertanyaan);
+
+        if ($pertanyaan === '') {
+            return $this->kosong($pertanyaan, 'Tulis pertanyaan terlebih dahulu.');
+        }
+
+        $intent = $this->bacaIntent($pertanyaan);
+
+        if ($intent === null) {
+            return $this->kosong($pertanyaan, $this->pesanBelumDikenali());
+        }
+
+        $jangkar = null;
+        if ($intent['jenisEntitas'] !== null) {
+            $jangkar = $this->cariEntitas($pertanyaan, $run, $intent['jenisEntitas']);
+        }
+
+        $query = $this->rakitQuery($intent, $jangkar);
+        $cek = $this->periksa($query);
+
+        if (! $cek['lolos']) {
+            return [
+                'pertanyaan' => $pertanyaan,
+                'pola' => $intent['pola'],
+                'polaLabel' => self::LABEL_POLA[$intent['pola']],
+                'query' => $query,
+                'lolos' => false,
+                'pesan' => $cek['pesan'],
+                'jawaban' => 'Query ditolak oleh guard ('.$cek['pesan'].').',
+                'sumber' => [],
+                'baris' => [],
+                'kolom' => [],
+            ];
+        }
+
+        $baris = $run($query);
+        [$jawaban, $sumber] = $this->verbalisasi($intent, $jangkar, $baris);
+
+        return [
+            'pertanyaan' => $pertanyaan,
+            'pola' => $intent['pola'],
+            'polaLabel' => self::LABEL_POLA[$intent['pola']],
+            'query' => $query,
+            'lolos' => true,
+            'pesan' => 'ok',
+            'jawaban' => $jawaban,
+            'sumber' => $sumber,
+            'baris' => $baris,
+            'kolom' => array_keys($baris[0] ?? []),
+        ];
+    }
+
+    public function bacaIntent(string $pertanyaan): ?array
+    {
+        $asli = preg_replace('/\s+/', ' ', trim($pertanyaan)) ?? trim($pertanyaan);
+        $asli = rtrim($asli, "?.! ");
+        $t = mb_strtolower($asli);
+
+        if (str_contains($t, 'terbanyak') && str_contains($t, 'provinsi')) {
+            return ['pola' => 4, 'jenisEntitas' => null, 'kata' => ''];
+        }
+
+        if (str_contains($t, 'provinsi')
+            && (str_contains($t, 'per provinsi') || str_contains($t, 'tiap provinsi'))) {
+            return ['pola' => 3, 'jenisEntitas' => null, 'kata' => ''];
+        }
+
+        if (str_contains($t, 'terkait')) {
+            $kata = '';
+            if (preg_match('/\bterkait(?:\s+dengan)?\s+(.+)$/iu', $asli, $m) === 1) {
+                $kata = trim($m[1]);
+            }
+
+            return ['pola' => 6, 'jenisEntitas' => 'museum', 'kata' => $kata];
+        }
+
+        if ((str_contains($t, 'berdiri') || str_contains($t, 'didirikan') || str_contains($t, 'diresmikan'))
+            && (str_contains($t, 'kapan') || str_contains($t, 'tahun'))) {
+            $kata = '';
+            if (preg_match('/(?:kapan|tahun)\s+(.+?)\s+(?:berdiri|didirikan|diresmikan)/iu', $asli, $m) === 1) {
+                $kata = trim($m[1]);
+            } elseif (preg_match('/\b(?:berdiri|didirikan|diresmikan)nya?\s+(.+)$/iu', $asli, $m) === 1) {
+                $kata = trim($m[1]);
+            }
+
+            return ['pola' => 5, 'jenisEntitas' => 'museum', 'kata' => $kata];
+        }
+
+        if (str_contains($t, 'tema') || str_contains($t, 'bertema')) {
+            $kata = '';
+            if (preg_match('/\b(?:bertema|tema)\s+(.+)$/iu', $asli, $m) === 1) {
+                $kata = trim($m[1]);
+            }
+
+            return ['pola' => 2, 'jenisEntitas' => 'tema', 'kata' => $kata];
+        }
+
+        if (str_contains($t, 'museum') && preg_match('/\bdi\b/u', $t) === 1) {
+            $kata = '';
+            if (preg_match('/\bdi\s+(.+)$/iu', $asli, $m) === 1) {
+                $kata = trim($m[1]);
+            }
+
+            if (preg_match('/^provinsi\s+/iu', $kata) === 1) {
+                $kata = trim(preg_replace('/^provinsi\s+/iu', '', $kata));
+            }
+
+            return ['pola' => 1, 'jenisEntitas' => 'provinsi', 'kata' => $kata];
+        }
+
+        return null;
+    }
+
+    public function cariEntitas(string $pertanyaan, callable $run, string $jenis): ?array
+    {
+        $kelas = match ($jenis) {
+            'museum' => 'Museum',
+            'provinsi' => 'Province',
+            'tema' => 'Theme',
+            default => null,
+        };
+
+        if ($kelas === null) {
+            return null;
+        }
+
+        $query = self::PREFIXES."\n"
+            ."SELECT ?iri ?label WHERE {\n"
+            ."  ?iri a sdp:{$kelas} ; rdfs:label ?label .\n"
+            ."}\n"
+            .'LIMIT 500';
+
+        $baris = $run($query);
+        $teks = strtolower($pertanyaan);
+
+        $calon = [];
+        foreach ($baris as $row) {
+            $iri = $row['iri'] ?? '';
+            $label = $row['label'] ?? '';
+            if ($iri === '' || $label === '') {
+                continue;
+            }
+            if (str_contains($teks, strtolower($label))) {
+                $calon[] = ['iri' => $iri, 'label' => $label, 'jenis' => $jenis];
+            }
+        }
+
+        if ($calon === []) {
+            return null;
+        }
+
+        usort($calon, fn (array $a, array $b): int => strlen($b['label']) <=> strlen($a['label']));
+
+        return $calon[0];
+    }
+
+    public function rakitQuery(array $intent, ?array $jangkar): string
+    {
+        $limit = self::MAX_LIMIT;
+        $kata = $this->escapeLiteral($intent['kata']);
+        $label = $this->escapeLiteral($jangkar['label'] ?? $intent['kata']);
+
+        return match ($intent['pola']) {
+            1 => $this->queryMuseumDiProvinsi($label, $limit),
+            2 => $this->queryMuseumBertema($label, $limit),
+            3 => $this->queryJumlahPerProvinsi($limit),
+            4 => $this->queryProvinsiTerbanyak(),
+            5 => $jangkar !== null
+                ? $this->queryTahunBerdiriIri($jangkar['iri'], $limit)
+                : $this->queryTahunBerdiriLabel($kata, $limit),
+            6 => $jangkar !== null
+                ? $this->queryMuseumTerkaitIri($jangkar['iri'], $limit)
+                : $this->queryMuseumTerkaitLabel($kata, $limit),
+            default => '',
+        };
+    }
+
+    private function queryMuseumDiProvinsi(string $provinsi, int $limit): string
+    {
+        return self::PREFIXES."\n"
+            ."SELECT DISTINCT ?museum ?nama ?kota ?provinsi WHERE {\n"
+            ."  ?museum a sdp:Museum ; rdfs:label ?nama .\n"
+            ."  OPTIONAL { ?museum sdp:locatedInCity ?kotaNode . ?kotaNode rdfs:label ?kota . }\n"
+            ."  OPTIONAL { ?museum sdp:locatedInProvince ?provNode . ?provNode rdfs:label ?provinsi . }\n"
+            ."  FILTER(STR(?provinsi) = \"{$provinsi}\")\n"
+            ."}\n"
+            ."ORDER BY LCASE(STR(?nama))\n"
+            ."LIMIT {$limit}";
+    }
+
+    private function queryMuseumBertema(string $tema, int $limit): string
+    {
+        return self::PREFIXES."\n"
+            ."SELECT DISTINCT ?museum ?nama WHERE {\n"
+            ."  ?museum a sdp:Museum ; rdfs:label ?nama .\n"
+            ."  FILTER EXISTS {\n"
+            ."    ?museum sdp:hasTheme ?temaFilter .\n"
+            ."    ?temaFilter rdfs:label ?temaFilterLabel .\n"
+            ."    FILTER(STR(?temaFilterLabel) = \"{$tema}\")\n"
+            ."  }\n"
+            ."}\n"
+            ."ORDER BY LCASE(STR(?nama))\n"
+            ."LIMIT {$limit}";
+    }
+
+    private function queryJumlahPerProvinsi(int $limit): string
+    {
+        return self::PREFIXES."\n"
+            ."SELECT ?provinsi (COUNT(DISTINCT ?museum) AS ?jumlah) WHERE {\n"
+            ."  ?museum a sdp:Museum ; sdp:locatedInProvince ?provNode .\n"
+            ."  ?provNode rdfs:label ?provinsi .\n"
+            ."}\n"
+            ."GROUP BY ?provinsi\n"
+            ."ORDER BY ?provinsi\n"
+            ."LIMIT {$limit}";
+    }
+
+    private function queryProvinsiTerbanyak(): string
+    {
+        return self::PREFIXES."\n"
+            ."SELECT ?provinsi (COUNT(DISTINCT ?museum) AS ?jumlah) WHERE {\n"
+            ."  ?museum a sdp:Museum ; sdp:locatedInProvince ?provNode .\n"
+            ."  ?provNode rdfs:label ?provinsi .\n"
+            ."}\n"
+            ."GROUP BY ?provinsi\n"
+            ."ORDER BY DESC(?jumlah)\n"
+            .'LIMIT 1';
+    }
+
+    private function queryTahunBerdiriIri(string $iri, int $limit): string
+    {
+        return self::PREFIXES."\n"
+            ."SELECT ?nama ?tahun WHERE {\n"
+            ."  <{$iri}> rdfs:label ?nama .\n"
+            ."  OPTIONAL { <{$iri}> sdp:establishedYear ?tahun . }\n"
+            ."}\n"
+            ."LIMIT {$limit}";
+    }
+
+    private function queryTahunBerdiriLabel(string $nama, int $limit): string
+    {
+        return self::PREFIXES."\n"
+            ."SELECT ?nama ?tahun WHERE {\n"
+            ."  ?m a sdp:Museum ; rdfs:label ?nama .\n"
+            ."  FILTER(STR(?nama) = \"{$nama}\")\n"
+            ."  OPTIONAL { ?m sdp:establishedYear ?tahun . }\n"
+            ."}\n"
+            ."LIMIT {$limit}";
+    }
+
+    private function queryMuseumTerkaitIri(string $iri, int $limit): string
+    {
+        return self::PREFIXES."\n"
+            ."SELECT ?terkait ?nama WHERE {\n"
+            ."  <{$iri}> sdp:relatedMuseum ?terkait .\n"
+            ."  ?terkait rdfs:label ?nama .\n"
+            ."}\n"
+            ."ORDER BY LCASE(STR(?nama))\n"
+            ."LIMIT {$limit}";
+    }
+
+    private function queryMuseumTerkaitLabel(string $nama, int $limit): string
+    {
+        return self::PREFIXES."\n"
+            ."SELECT ?terkait ?nama WHERE {\n"
+            ."  ?asal a sdp:Museum ; rdfs:label ?asalLabel .\n"
+            ."  FILTER(STR(?asalLabel) = \"{$nama}\")\n"
+            ."  ?asal sdp:relatedMuseum ?terkait .\n"
+            ."  ?terkait rdfs:label ?nama .\n"
+            ."}\n"
+            ."LIMIT {$limit}";
+    }
+
+    private function escapeLiteral(string $teks): string
+    {
+        $teks = str_replace(['\\', '"', "\r", "\n"], ['', '', ' ', ' '], $teks);
+
+        return trim($teks);
+    }
+
+    public function periksa(string $query): array
+    {
+        $q = trim($query);
+
+        if ($q === '') {
+            return ['lolos' => false, 'pesan' => 'query kosong'];
+        }
+
+        if (preg_match('/^\s*(?:PREFIX\s+[^\n]*\n\s*)*SELECT\b/i', $q) !== 1) {
+            return ['lolos' => false, 'pesan' => 'hanya SELECT yang diizinkan'];
+        }
+
+        if (preg_match('/\b(?:INSERT|DELETE|DROP|CLEAR|LOAD|CREATE|CONSTRUCT|DESCRIBE)\b/i', $q) === 1) {
+            return ['lolos' => false, 'pesan' => 'hanya SELECT yang diizinkan'];
+        }
+
+        if (preg_match('/\bLIMIT\s+(\d+)\b/i', $q, $m) !== 1) {
+            return ['lolos' => false, 'pesan' => 'wajib LIMIT <= '.self::MAX_LIMIT];
+        }
+
+        if ((int) $m[1] > self::MAX_LIMIT) {
+            return ['lolos' => false, 'pesan' => 'LIMIT '.$m[1].' melebihi batas '.self::MAX_LIMIT];
+        }
+
+        if (substr_count($q, '{') !== substr_count($q, '}')) {
+            return ['lolos' => false, 'pesan' => 'kurung kurawal tidak seimbang'];
+        }
+
+        $asing = $this->iriAsing($q);
+        if ($asing !== []) {
+            return ['lolos' => false, 'pesan' => 'IRI tidak dikenal: '.implode(', ', $asing)];
+        }
+
+        return ['lolos' => true, 'pesan' => 'ok'];
+    }
+
+    private function iriAsing(string $query): array
+    {
+        $badan = implode("\n", array_filter(
+            explode("\n", $query),
+            fn (string $baris): bool => preg_match('/^\s*PREFIX\b/i', $baris) !== 1,
+        ));
+
+        $asing = [];
+
+        if (preg_match_all('/<([^>\s]+)>/', $badan, $m) > 0) {
+            foreach ($m[1] as $iri) {
+                if (str_starts_with($iri, self::SDP) && ! in_array($iri, $this->kosakata, true)) {
+                    $asing[] = $iri;
+                }
+            }
+        }
+
+        if (preg_match_all('/\bsdp:([A-Za-z][\w-]*)/', $badan, $m) > 0) {
+            foreach ($m[1] as $nama) {
+                if (! in_array(self::SDP.$nama, $this->kosakata, true)) {
+                    $asing[] = 'sdp:'.$nama;
+                }
+            }
+        }
+
+        return array_values(array_unique($asing));
+    }
+
+    private function verbalisasi(array $intent, ?array $jangkar, array $baris): array
+    {
+        $sumber = $this->kumpulkanSumber($baris);
+
+        if ($baris === []) {
+            return [$this->pesanKosong($intent, $jangkar), $sumber];
+        }
+
+        $teks = match ($intent['pola']) {
+            1 => $this->jawabDaftarMuseum($baris, 'di provinsi '.($jangkar['label'] ?? $intent['kata'])),
+            2 => $this->jawabDaftarMuseum($baris, 'bertema '.($jangkar['label'] ?? $intent['kata'])),
+            3 => $this->jawabJumlahPerProvinsi($baris),
+            4 => $this->jawabProvinsiTerbanyak($baris),
+            5 => $this->jawabTahunBerdiri($baris),
+            6 => $this->jawabMuseumTerkait($baris, $jangkar),
+            default => 'Data ditemukan.',
+        };
+
+        return [$teks, $sumber];
+    }
+
+    private function jawabDaftarMuseum(array $baris, string $keterangan): string
+    {
+        $nama = array_values(array_filter(array_map(
+            fn (array $b): string => $b['nama'] ?? '',
+            $baris,
+        )));
+
+        $jumlah = count($nama);
+        $tampil = array_slice($nama, 0, 10);
+        $sisa = $jumlah - count($tampil);
+
+        $teks = "Ditemukan {$jumlah} museum {$keterangan}: ".implode('; ', $tampil);
+        $teks .= $sisa > 0 ? "; dan {$sisa} lainnya." : '.';
+
+        return $teks;
+    }
+
+    private function jawabJumlahPerProvinsi(array $baris): string
+    {
+        $bagian = [];
+        $total = 0;
+
+        foreach ($baris as $b) {
+            $provinsi = $b['provinsi'] ?? '-';
+            $jumlah = (int) ($b['jumlah'] ?? 0);
+            $total += $jumlah;
+            $bagian[] = "{$provinsi} {$jumlah}";
+        }
+
+        return 'Jumlah museum per provinsi ('.count($baris).' provinsi, total '.$total
+            .' museum): '.implode('; ', $bagian).'.';
+    }
+
+    private function jawabProvinsiTerbanyak(array $baris): string
+    {
+        $b = $baris[0];
+        $provinsi = $b['provinsi'] ?? '-';
+        $jumlah = $b['jumlah'] ?? '-';
+
+        return "Provinsi dengan museum terbanyak: {$provinsi} dengan {$jumlah} museum.";
+    }
+
+    private function jawabTahunBerdiri(array $baris): string
+    {
+        $b = $baris[0];
+        $nama = $b['nama'] ?? 'Museum tersebut';
+        $tahun = $b['tahun'] ?? '';
+
+        if ($tahun === '') {
+            return "Tahun berdiri {$nama} tidak tercatat di graf.";
+        }
+
+        return "{$nama} berdiri tahun {$tahun}.";
+    }
+
+    private function jawabMuseumTerkait(array $baris, ?array $jangkar): string
+    {
+        $nama = array_values(array_filter(array_map(
+            fn (array $b): string => $b['nama'] ?? '',
+            $baris,
+        )));
+
+        $asal = $jangkar['label'] ?? 'museum tersebut';
+
+        return "Museum yang terkait dengan {$asal} (relasi eksplisit): ".implode('; ', $nama).'.';
+    }
+
+    private function pesanKosong(array $intent, ?array $jangkar): string
+    {
+        if ($intent['pola'] === 6 && $jangkar !== null) {
+            $asal = $jangkar['label'];
+
+            return "Relasi eksplisit untuk {$asal} tidak ada di graf. "
+                .'Relasi eksplisit hanya tersedia untuk Museum Negeri Jambi dan Museum Siginjai.';
+        }
+
+        return 'Tidak ditemukan di graf.';
+    }
+
+    private function kumpulkanSumber(array $baris): array
+    {
+        $sumber = [];
+
+        foreach ($baris as $b) {
+            foreach ($b as $nilai) {
+                if (is_string($nilai) && str_starts_with($nilai, self::RES)) {
+                    $sumber[$nilai] = true;
+                }
+            }
+        }
+
+        $daftar = array_keys($sumber);
+        sort($daftar);
+
+        return $daftar;
+    }
+
+    private function pesanBelumDikenali(): string
+    {
+        return implode("\n", [
+            'Bentuk pertanyaan ini belum dikenali.',
+            'Coba salah satu:',
+            '- museum di <nama provinsi>',
+            '- museum tema <nama tema>',
+            '- jumlah museum per provinsi',
+            '- provinsi dengan museum terbanyak',
+            '- kapan <nama museum> berdiri',
+            '- museum yang terkait dengan <nama museum>',
+        ]);
+    }
+
+    private function kosong(string $pertanyaan, string $pesan): array
+    {
+        return [
+            'pertanyaan' => $pertanyaan,
+            'pola' => null,
+            'polaLabel' => null,
+            'query' => '',
+            'lolos' => false,
+            'pesan' => 'belum dikenali',
+            'jawaban' => $pesan,
+            'sumber' => [],
+            'baris' => [],
+            'kolom' => [],
+        ];
+    }
+}
