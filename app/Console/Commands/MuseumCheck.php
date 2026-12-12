@@ -65,6 +65,23 @@ class MuseumCheck extends Command
 
         $diperiksa = count($records);
 
+        // Bentuk record diperiksa lebih dulu: `MuseumValidator::validateText()` mengetik
+        // parameter `array $record`, sehingga satu record skalar membuat PHP melempar
+        // `TypeError` — bukan `InvalidArgumentException`/`RuntimeException` — dan perintah
+        // crash dengan stack trace sebelum `fromRecords()->build()` sempat menolaknya.
+        foreach ($records as $indeks => $record) {
+            if (! is_array($record)) {
+                $findings[] = new Finding(
+                    'museum',
+                    'berkas-data',
+                    'error',
+                    "Record museum pada indeks {$indeks} bukan array; periksa berkas data museum",
+                );
+
+                return $this->laporkan($diperiksa, $findings);
+            }
+        }
+
         $findings = array_merge($findings, (new MuseumValidator($vocab))->validate($records));
 
         try {
