@@ -59,13 +59,6 @@ class MuseumController extends Controller
             'gallery' => $gallery,
             'sources' => $sources,
             'related' => $related,
-            'queries' => [
-                'museum' => $this->queries->museumQuery($slug),
-                'pameran' => $this->queries->exhibitsQuery($slug),
-                'galeri' => $this->queries->galleryQuery($slug),
-                'sumber' => $this->queries->sourcesQuery($slug),
-                'benangMerah' => $this->queries->relatedQuery($slug),
-            ],
             'offline' => false,
         ]);
     }

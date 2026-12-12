@@ -1033,7 +1033,7 @@ footer.wrap {
 }
 
 .gallery-detail li::before {
-    content: "â€”";
+    content: "\2014";
     color: var(--accent);
     flex: none;
 }
@@ -1065,18 +1065,41 @@ footer.wrap {
 }
 
 .related-list li {
-    padding: 0.85rem 0 0.85rem 1rem;
-    border-left: 2px solid var(--accent);
+    display: flex;
 }
 
-.related-list a {
+/* Seluruh kartu adalah tautan, bukan hanya namanya, supaya jelas bisa diklik. */
+.related-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    width: 100%;
+    padding: 0.95rem 1.05rem 0.9rem;
+    border-radius: var(--radius-sm);
+    background: var(--paper-2);
+    box-shadow: inset 0 0 0 1px var(--rule);
+    text-decoration: none;
+    transition: transform 200ms ease, box-shadow 200ms ease, background 200ms ease;
+}
+
+.related-card:hover {
+    transform: translateY(-3px);
+    box-shadow: inset 0 0 0 1px var(--accent), 0 20px 36px -28px rgba(0, 0, 0, 0.9);
+}
+
+.related-card:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+}
+
+.related-name {
     font-size: 0.9375rem;
     font-weight: 600;
     letter-spacing: -0.02em;
-    text-decoration: none;
+    color: var(--ink);
 }
 
-.related-list a:hover {
+.related-card:hover .related-name {
     color: var(--accent);
 }
 
@@ -1087,14 +1110,31 @@ footer.wrap {
     letter-spacing: 0.08em;
     text-transform: uppercase;
     color: var(--ink-soft);
-    margin-top: 0.15rem;
+    margin-top: 0.1rem;
 }
 
-.related-list p {
-    margin: 0.35rem 0 0;
+.related-reason {
+    display: block;
+    margin-top: 0.35rem;
     font-size: 0.8125rem;
     line-height: 1.55;
     color: var(--ink-soft);
+}
+
+/* Petunjuk "bisa diklik" yang eksplisit, muncul sebagai bagian dari kartu. */
+.related-go {
+    display: block;
+    margin-top: 0.65rem;
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--accent);
+}
+
+.related-card:hover .related-go {
+    text-decoration: underline;
+    text-underline-offset: 3px;
 }
 
 /* --- Sumber --- */
@@ -1133,41 +1173,5 @@ footer.wrap {
     margin: 1rem 0 0;
     font-size: 0.9375rem;
     line-height: 1.7;
-    color: var(--ink-soft);
-}
-
-/* --- Panel query SPARQL (dipakai semua halaman) --- */
-.query-panel {
-    margin-top: 2.5rem;
-    border-radius: var(--radius-sm);
-    background: var(--paper-2);
-    box-shadow: inset 0 0 0 1px var(--rule);
-    padding: 0.9rem 1.15rem;
-}
-
-.query-panel summary {
-    cursor: pointer;
-    font-size: 0.625rem;
-    font-weight: 600;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    color: var(--ink-soft);
-}
-
-.query-panel pre {
-    margin: 0.9rem 0 0;
-    padding: 1rem;
-    overflow-x: auto;
-    background: var(--paper);
-    border-radius: 10px;
-    font-family: var(--font-mono);
-    font-size: 0.8125rem;
-    line-height: 1.55;
-    color: var(--ink);
-}
-
-.query-note {
-    margin: 0.75rem 0 0;
-    font-size: 0.8125rem;
     color: var(--ink-soft);
 }

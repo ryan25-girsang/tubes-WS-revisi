@@ -203,9 +203,12 @@
                 <ul class="related-list">
                     @foreach ($related as $r)
                         <li>
-                            <a href="/museum/{{ $r['slug'] }}">{{ $r['nama'] }}</a>
-                            <span class="related-score">kekuatan {{ $r['skor'] }}</span>
-                            <p>Karena {{ implode(', ', $r['alasan']) }}.</p>
+                            <a class="related-card" href="/museum/{{ $r['slug'] }}">
+                                <span class="related-name">{{ $r['nama'] }}</span>
+                                <span class="related-score">kekuatan {{ $r['skor'] }}</span>
+                                <span class="related-reason">Karena {{ implode(', ', $r['alasan']) }}.</span>
+                                <span class="related-go">Buka halaman museum →</span>
+                            </a>
                         </li>
                     @endforeach
                 </ul>
@@ -230,11 +233,5 @@
         <section class="museum-section">
             <a class="btn" href="/museum/{{ $museum['slug'] }}.ttl">Unduh Turtle</a>
         </section>
-
-        {{-- 11. Panel query SPARQL --}}
-        @include('partials.query-panel', [
-            'query' => $queries['museum'] . "\n\n" . $queries['pameran'] . "\n\n" . $queries['galeri'] . "\n\n" . $queries['sumber'] . "\n\n" . $queries['benangMerah'],
-            'catatan' => 'Halaman ini menjalankan lima query terpisah: museum, pameran, galeri, sumber, dan benang merah (CONSTRUCT). Dipisah agar tidak terjadi perkalian baris.',
-        ])
     @endif
 @endsection
