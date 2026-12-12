@@ -380,15 +380,21 @@ footer.wrap {
     min-width: 0;
     font-family: var(--font-sans);
     font-size: 0.875rem;
-    color: var(--ink);
-    background: rgba(255, 255, 255, 0.94);
+    /* Latar input selalu terang, sedangkan --ink di tema gelap berwarna putih
+       gading. Tanpa warna gelap khusus di sini, teks yang diketik tidak terlihat. */
+    color: #16151a;
+    background: #ffffff;
     border: 0;
     border-radius: 10px;
     padding: 0.72rem 1rem;
+    caret-color: #16151a;
+    -webkit-text-fill-color: #16151a;
 }
 
 .search-box input[type="search"]::placeholder {
     color: #7b7f88;
+    opacity: 1;
+    -webkit-text-fill-color: #7b7f88;
 }
 
 .search-box input[type="search"]:focus-visible {
