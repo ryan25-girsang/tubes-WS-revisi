@@ -479,11 +479,9 @@ class MuseumValidator
             return [];
         }
 
-        if (array_is_list($value)) {
-            return array_values(array_map(fn ($item) => is_scalar($item) ? (string) $item : '', $value));
-        }
-
-        // `chapters` berisi objek; hanya butuh jumlahnya.
+        // Nilai non-skalar (mis. entri `chapters` yang berupa objek) dipetakan
+        // menjadi string kosong: yang dibutuhkan pemanggil hanya jumlah entri,
+        // bukan isinya.
         return array_values(array_map(fn ($item) => is_scalar($item) ? (string) $item : '', $value));
     }
 

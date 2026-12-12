@@ -23,6 +23,13 @@ use Illuminate\Support\Facades\Http;
  * pemanggil tidak pernah berakhir dengan stack trace. Fuseki yang mati melempar
  * `Illuminate\Http\Client\ConnectionException` (bukan `RuntimeException`), jadi
  * exception itu ditangkap dan diterjemahkan di setiap method.
+ *
+ * Catatan cakupan: saat ini hanya `museum:upload` yang memakai kelas ini, dan
+ * hanya lewat `upload()` + `clearDefault()`. `query()`, `ask()`, dan `construct()`
+ * disediakan untuk lapisan baca web (halaman museum, `/tanya`, `/metode`) yang
+ * berada di luar cakupan pekerjaan data/ontologi ini. Jadi jangan heran bila
+ * method itu belum punya pemanggil di `app/` — semuanya sudah diuji dan siap
+ * dipakai.
  */
 class FusekiClient
 {
