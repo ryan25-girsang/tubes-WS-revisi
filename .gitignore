@@ -28,3 +28,9 @@ Thumbs.db
 /docs/
 /jena/db/
 /run/
+
+# Keluaran `php artisan museum:rdf`. Sepenuhnya turunan dari data/museums.json +
+# data/vocabularies.json yang sudah di-commit, dan header-nya memuat timestamp
+# sehingga setiap regenerasi akan mengotori working tree. Jalankan
+# `php artisan museum:rdf` sebelum `php artisan museum:upload`.
+/data/museum-sumatera.ttl
