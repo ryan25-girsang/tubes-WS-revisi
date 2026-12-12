@@ -24,7 +24,7 @@ class AsetDataTest extends TestCase
     public function test_ontologi_bisa_diparse(): void
     {
         RdfNamespace::set('sdp', 'https://museumsumatera.id/ontology#');
-        $g = new Graph();
+        $g = new Graph;
         $g->parse(file_get_contents(config('museum.paths.ontology')), 'turtle');
         $this->assertGreaterThan(300, $g->countTriples());
     }
@@ -52,11 +52,11 @@ class AsetDataTest extends TestCase
         $records = json_decode(file_get_contents(config('museum.paths.museums')), true);
         $dirujuk = [];
         foreach ($records as $r) {
-            if (!empty($r['imageUrl'])) {
+            if (! empty($r['imageUrl'])) {
                 $dirujuk[] = $r['imageUrl'];
             }
             foreach ($r['gallery'] ?? [] as $foto) {
-                if (!empty($foto['src'])) {
+                if (! empty($foto['src'])) {
                     $dirujuk[] = $foto['src'];
                 }
             }

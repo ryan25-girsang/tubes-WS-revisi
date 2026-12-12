@@ -148,6 +148,24 @@ Fuseki dulu**, baru hapus foldernya. `tdb2:location "jena/db"` adalah path
 relatif, jadi menghapus folder saat Fuseki masih hidup akan meninggalkan server
 yang menunjuk direktori yang sudah lenyap.
 
+### Kalau kamu sebelumnya menjalankan Fuseki tanpa `--config`
+
+Fuseki **tanpa** `--config` memakai database lain daripada Fuseki **dengan**
+`--config`. Keduanya terpisah dan tidak saling mengisi:
+
+| Cara menjalankan | Database yang dipakai |
+|---|---|
+| `java -jar fuseki-server.jar` (tanpa `--config`) | `run/databases/museum` di dalam folder `FUSEKI_HOME` (auto-load) |
+| `.\jena\start-fuseki.ps1` (dengan `--config`) | `jena/db` di dalam folder proyek |
+
+Jadi saat pertama kali kamu beralih ke `.\jena\start-fuseki.ps1`, `jena/db` bisa
+masih kosong atau baru berisi aksioma ontologi saja. **Total triple akan jauh
+lebih kecil dari 7625, dan `sdp:Museum` tetap 0** — itu bukan tanda konfigurasi
+salah, hanya datanya belum diunggah ke database yang baru.
+
+Perbaikannya: jalankan `php artisan museum:upload` sekali. Database lama tidak
+dihapus dan tidak tersentuh, jadi tidak ada data yang hilang.
+
 ## Reasoner
 
 `jena/config/museum.ttl` memakai `OWLMicroFBRuleReasoner`. Ini yang membuat
