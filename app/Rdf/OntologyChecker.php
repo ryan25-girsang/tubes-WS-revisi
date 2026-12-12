@@ -8,10 +8,11 @@ use EasyRdf\Graph;
  * Memeriksa kepatuhan graf data terhadap graf ontologi.
  *
  * Enam aturan dijalankan berurutan dan setiap pelanggaran dikembalikan sebagai
- * {@see Finding}: `slug` berisi nama lokal entitas yang bermasalah dan `field`
- * berisi nama aturan (`domain-range`, `makna-ganda`, `kelas-tak-deklarasi`,
- * `properti-tak-deklarasi`, `disjoint`, `subkelas-kosong`,
- * `domain-range-dilanggar`).
+ * {@see Finding}: `slug` berisi nama lokal entitas yang bermasalah — kecuali
+ * aturan `domain-range-dilanggar` yang memakai jalur resource agar tiap node
+ * galeri tetap terbedakan — dan `field` berisi nama aturan (`domain-range`,
+ * `makna-ganda`, `kelas-tak-deklarasi`, `properti-tak-deklarasi`, `disjoint`,
+ * `subkelas-kosong`, `domain-range-dilanggar`).
  *
  * Graf disusur lewat {@see Graph::toRdfPhp()} — bukan `all('?s', '?p', '?o')`,
  * yang mengembalikan kosong pada EasyRdf 1.19 — sehingga tipe objek
@@ -48,6 +49,9 @@ class OntologyChecker
 
     /** Kelas akar yang subkelasnya wajib berisi individu. */
     private const MUSEUM = self::SDP.'Museum';
+
+    /** Namespace resource graf data; dipotong untuk slug aturan 6. */
+    private const RESOURCE = 'https://museumsumatera.id/resource/';
 
     private const LEVEL_ERROR = 'error';
 
@@ -471,6 +475,11 @@ class OntologyChecker
      */
     private function checkDomainRangeViolation(array $skema, array $isi, array &$findings): void
     {
+        // Satu individu bisa punya beberapa nilai untuk properti yang sama, sehingga
+        // satu pelanggaran domain/range bisa tersusur berkali-kali dengan pesan
+        // identik. Kunci (entitas, properti, kelas) menjaga laporan tetap unik.
+        $tercatat = [];
+
         foreach ($isi['edges'] ?? [] as $sisi) {
             [$subjek, $properti, $tipeObjek, $objek] = $sisi;
 
@@ -483,8 +492,16 @@ class OntologyChecker
                     continue;
                 }
 
+                $kunci = 'domain'."\x00".$subjek."\x00".$properti."\x00".$kelas;
+
+                if (isset($tercatat[$kunci])) {
+                    continue;
+                }
+
+                $tercatat[$kunci] = true;
+
                 $findings[] = new Finding(
-                    $this->localName($subjek),
+                    $this->resourcePath($subjek),
                     'domain-range-dilanggar',
                     self::LEVEL_ERROR,
                     'Subjek '.$this->qname($subjek).' memakai properti '.$this->qname($properti)
@@ -508,8 +525,16 @@ class OntologyChecker
                     continue;
                 }
 
+                $kunci = 'range'."\x00".$objek."\x00".$properti."\x00".$kelas;
+
+                if (isset($tercatat[$kunci])) {
+                    continue;
+                }
+
+                $tercatat[$kunci] = true;
+
                 $findings[] = new Finding(
-                    $this->localName($objek),
+                    $this->resourcePath($objek),
                     'domain-range-dilanggar',
                     self::LEVEL_ERROR,
                     'Objek '.$this->qname($objek).' dari properti '.$this->qname($properti)
@@ -541,6 +566,24 @@ class OntologyChecker
     private function blankNode(string $iri): bool
     {
         return str_starts_with($iri, '_:');
+    }
+
+    /**
+     * Jalur resource untuk slug aturan 6: IRI tanpa prefiks
+     * `https://museumsumatera.id/resource/`, sehingga
+     * `.../resource/museum/aceh/image/1` menjadi `museum/aceh/image/1`.
+     * Kelas/properti `sdp:` memakai jalur setelah `#`. IRI lain (dan blank node)
+     * jatuh kembali ke nama lokal agar slug tetap pendek.
+     */
+    private function resourcePath(string $iri): string
+    {
+        foreach ([self::RESOURCE, self::SDP] as $namespace) {
+            if (str_starts_with($iri, $namespace)) {
+                return substr($iri, strlen($namespace));
+            }
+        }
+
+        return $this->localName($iri);
     }
 
     /**
