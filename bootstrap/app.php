@@ -7,7 +7,16 @@ use Illuminate\Http\Request;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
-        web: __DIR__.'/../routes/web.php',
+        // Satu berkas route per halaman supaya lima orang bisa bekerja
+        // bersamaan tanpa menyentuh baris yang sama.
+        web: [
+            __DIR__.'/../routes/web.php',
+            __DIR__.'/../routes/home.php',
+            __DIR__.'/../routes/catalog.php',
+            __DIR__.'/../routes/museum.php',
+            __DIR__.'/../routes/ask.php',
+            __DIR__.'/../routes/peta.php',
+        ],
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
     )
