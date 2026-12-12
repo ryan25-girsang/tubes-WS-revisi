@@ -4,7 +4,6 @@ namespace Tests\Unit;
 
 use App\Rdf\MuseumGraphBuilder;
 use EasyRdf\Graph;
-use EasyRdf\RdfNamespace;
 use PHPUnit\Framework\TestCase;
 
 class MuseumGraphBuilderTest extends TestCase
@@ -48,6 +47,7 @@ class MuseumGraphBuilderTest extends TestCase
 
         $vocab = json_decode(file_get_contents(__DIR__.'/../../data/vocabularies.json'), true);
         $b = MuseumGraphBuilder::fromRecords([$record], $vocab);
+
         return $b;
     }
 
@@ -177,7 +177,7 @@ class MuseumGraphBuilderTest extends TestCase
         $teks = "Kutip \"lurus\" dan \u{201C}lengkung\u{201D} juga pisah \u{2014} dan\nbaris baru\ttab.";
         $g = $this->satuMuseum(['description' => $teks])->build();
         $ttl = $g->serialise('turtle');
-        $g2 = new Graph();
+        $g2 = new Graph;
         $g2->parse($ttl, 'turtle');
         $balik = (string) $g2->get('https://museumsumatera.id/resource/museum/museum-uji', '<https://museumsumatera.id/ontology#description>');
         $this->assertSame($teks, $balik);
@@ -218,8 +218,97 @@ class MuseumGraphBuilderTest extends TestCase
         $g = $this->builder()->build();
         $awal = $g->countTriples();
         $ttl = $g->serialise('turtle');
-        $g2 = new Graph();
+        $g2 = new Graph;
         $g2->parse($ttl, 'turtle');
         $this->assertSame($awal, $g2->countTriples());
+    }
+
+    public function test_types_kosong_menulis_tipe_museum_umum(): void
+    {
+        $g = $this->satuMuseum(['types' => []])->build();
+        $m = 'https://museumsumatera.id/resource/museum/museum-uji';
+        $tipe = array_map(fn ($r) => $r->getUri(), $g->all($m, '<http://www.w3.org/1999/02/22-rdf-syntax-ns#type>'));
+        $this->assertSame(['https://museumsumatera.id/ontology#Museum'], $tipe);
+    }
+
+    public function test_founder_dan_heritage_menulis_triple_bila_terisi(): void
+    {
+        $g = $this->satuMuseum([
+            'founder' => ['Pendiri Satu'],
+            'heritage' => ['Cagar Budaya'],
+        ])->build();
+
+        $m = 'https://museumsumatera.id/resource/museum/museum-uji';
+
+        $pendiri = $g->get($m, '<https://museumsumatera.id/ontology#hasFounder>');
+        $this->assertSame($m.'/founder/1', $pendiri->getUri());
+        $this->assertSame('Pendiri Satu', (string) $g->get($pendiri->getUri(), '<https://museumsumatera.id/ontology#personName>'));
+
+        $warisan = 'https://museumsumatera.id/resource/museum/museum-uji/heritage/1';
+        $this->assertSame('Cagar Budaya', (string) $g->get($warisan, '<https://museumsumatera.id/ontology#heritageLabel>'));
+        $this->assertSame($m, $g->get($warisan, '<https://museumsumatera.id/ontology#isHeritageStatusOf>')->getUri());
+    }
+
+    public function test_ringkasan_memakai_graf_yang_diberikan(): void
+    {
+        $b = $this->builder();
+        $g = $b->build();
+        $s = $b->summary($g);
+        $this->assertSame($g->countTriples(), $s['triple']);
+        $this->assertSame(28, $s['museum']);
+    }
+
+    public function test_from_files_berkas_tidak_ada_melempar_runtime_exception(): void
+    {
+        $vocab = __DIR__.'/../../data/vocabularies.json';
+        $hilang = sys_get_temp_dir().'/museum-tidak-ada-'.uniqid().'.json';
+
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage($hilang);
+
+        MuseumGraphBuilder::fromFiles($hilang, $vocab);
+    }
+
+    public function test_from_files_json_tidak_valid_melempar_runtime_exception_dengan_sebab(): void
+    {
+        $vocab = __DIR__.'/../../data/vocabularies.json';
+        $rusak = tempnam(sys_get_temp_dir(), 'museum-rusak-');
+        $isiRusak = '{"museums": ';
+        file_put_contents($rusak, $isiRusak);
+
+        // Sebab yang diharapkan, dibaca dari state json_decode yang sama.
+        json_decode($isiRusak, true);
+        $sebab = json_last_error_msg();
+        $this->assertNotSame('No error', $sebab);
+
+        try {
+            MuseumGraphBuilder::fromFiles($rusak, $vocab);
+            $this->fail('JSON rusak seharusnya melempar RuntimeException.');
+        } catch (\RuntimeException $e) {
+            $this->assertStringContainsString('JSON tidak valid', $e->getMessage());
+            $this->assertStringContainsString($rusak, $e->getMessage());
+            $this->assertStringContainsString($sebab, $e->getMessage());
+        } finally {
+            @unlink($rusak);
+        }
+    }
+
+    public function test_slug_kosong_ditolak(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->satuMuseum(['province' => '東京'])->build();
+    }
+
+    public function test_record_bukan_array_ditolak(): void
+    {
+        $vocab = json_decode(file_get_contents(__DIR__.'/../../data/vocabularies.json'), true);
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('indeks 1');
+
+        MuseumGraphBuilder::fromRecords([
+            ['slug' => 'museum-a', 'name' => 'Museum A'],
+            'bukan-array',
+        ], $vocab);
     }
 }

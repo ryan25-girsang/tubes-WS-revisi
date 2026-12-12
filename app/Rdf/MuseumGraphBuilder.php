@@ -6,6 +6,7 @@ use EasyRdf\Graph;
 use EasyRdf\Literal;
 use EasyRdf\RdfNamespace;
 use InvalidArgumentException;
+use RuntimeException;
 
 /**
  * Menyusun graf RDF museum Sumatera dari `data/museums.json` + `data/vocabularies.json`.
@@ -58,8 +59,32 @@ final class MuseumGraphBuilder
      */
     private function __construct(array $records, array $vocab)
     {
-        $this->records = array_values(array_filter($records, 'is_array'));
+        $this->records = self::pastikanRecordArray($records);
         $this->vocab = $vocab;
+    }
+
+    /**
+     * Record yang bukan array ditolak, bukan dibuang diam-diam: membuangnya membuat
+     * `summary()['museum']` berbeda dari isi graf tanpa peringatan apa pun.
+     *
+     * @param  array<int|string, mixed>  $records
+     * @return array<int, array<string, mixed>>
+     */
+    private static function pastikanRecordArray(array $records): array
+    {
+        $bersih = [];
+
+        foreach ($records as $index => $record) {
+            if (! is_array($record)) {
+                throw new InvalidArgumentException(
+                    "Record museum pada indeks {$index} bukan array; periksa berkas data museum"
+                );
+            }
+
+            $bersih[] = $record;
+        }
+
+        return $bersih;
     }
 
     public static function fromFiles(string $museumsPath, string $vocabPath): self
@@ -78,11 +103,14 @@ final class MuseumGraphBuilder
 
     public function build(): Graph
     {
+        // Reset paling awal: validasi di bawah boleh gagal, dan state tidak boleh
+        // tertinggal dari build sebelumnya.
+        $this->ditulis = [];
+
         RdfNamespace::set('sdp', self::SDP);
         RdfNamespace::set('res', self::RES);
 
         $this->pastikanSlugUnik();
-        $this->ditulis = [];
 
         $graph = new Graph;
 
@@ -96,9 +124,12 @@ final class MuseumGraphBuilder
     }
 
     /**
+     * Ringkasan isi graf. Bila `$graph` diberikan, graf itu yang dihitung sehingga
+     * pemanggil tidak perlu membangun graf dua kali; bila tidak, graf dibangun sekali.
+     *
      * @return array{museum: int, provinsi: int, tema: int, bab: int, pameran: int, foto: int, sumber: int, fasilitas: int, triple: int}
      */
-    public function summary(): array
+    public function summary(?Graph $graph = null): array
     {
         $provinsi = [];
         $tema = [];
@@ -109,13 +140,13 @@ final class MuseumGraphBuilder
         $fasilitas = 0;
 
         foreach ($this->records as $record) {
-            $namaProvinsi = $this->isi($record['province'] ?? null);
+            $namaProvinsi = $this->teksBersih($record['province'] ?? null);
             if ($namaProvinsi !== '') {
                 $provinsi[$this->slug($namaProvinsi)] = true;
             }
 
             foreach ($this->daftar($record['themes'] ?? null) as $theme) {
-                $isi = $this->isi($theme);
+                $isi = $this->teksBersih($theme);
                 if ($isi !== '') {
                     $tema[$this->slug($isi)] = true;
                 }
@@ -141,7 +172,7 @@ final class MuseumGraphBuilder
             'foto' => $foto,
             'sumber' => $sumber,
             'fasilitas' => $fasilitas,
-            'triple' => $this->build()->countTriples(),
+            'triple' => ($graph ?? $this->build())->countTriples(),
         ];
     }
 
@@ -150,27 +181,27 @@ final class MuseumGraphBuilder
      */
     private function tulisMuseum(Graph $graph, array $record): void
     {
-        $slug = $this->isi($record['slug'] ?? null);
+        $slug = $this->teksBersih($record['slug'] ?? null);
         $museum = self::RES.'museum/'.$slug;
 
         $this->tulisTipeMuseum($graph, $museum, $record);
 
-        $this->tambahLiteral($graph, $museum, self::SDP.'name', $this->teks($record['name'] ?? null));
-        $this->tambahLiteral($graph, $museum, self::SDP.'description', $this->teks($record['description'] ?? null));
-        $this->tambahLiteral($graph, $museum, self::SDP.'address', $this->teks($record['address'] ?? null));
-        $this->tambahLiteral($graph, $museum, self::SDP.'admissionNote', $this->teks($record['admissionNote'] ?? null));
-        $this->tambahLiteral($graph, $museum, self::SDP.'governingBody', $this->teks($record['governingBody'] ?? null));
-        $this->tambahLiteral($graph, $museum, self::SDP.'openingHours', $this->teks($record['openingHours'] ?? null));
-        $this->tambahLiteral($graph, $museum, self::SDP.'verificationStatus', $this->teks($record['verificationStatus'] ?? null));
-        $this->tambahLiteral($graph, $museum, self::SDP.'establishedYear', $this->angka($record['establishedYear'] ?? null, self::XSD_GYEAR));
-        $this->tambahLiteral($graph, $museum, self::SDP.'latitude', $this->angka($record['latitude'] ?? null, self::XSD_DECIMAL));
-        $this->tambahLiteral($graph, $museum, self::SDP.'longitude', $this->angka($record['longitude'] ?? null, self::XSD_DECIMAL));
-        $this->tambahLiteral($graph, $museum, self::SDP.'collectionSize', $this->angka($record['collectionSize'] ?? null, self::XSD_INTEGER));
-        $this->tambahLiteral($graph, $museum, self::SDP.'imageUrl', $this->angka($record['imageUrl'] ?? null, self::XSD_ANYURI));
-        $this->tambahLiteral($graph, $museum, self::SDP.'officialUrl', $this->angka($record['officialUrl'] ?? null, self::XSD_ANYURI));
+        $this->tambahLiteral($graph, $museum, self::SDP.'name', $this->literalTeks($record['name'] ?? null));
+        $this->tambahLiteral($graph, $museum, self::SDP.'description', $this->literalTeks($record['description'] ?? null));
+        $this->tambahLiteral($graph, $museum, self::SDP.'address', $this->literalTeks($record['address'] ?? null));
+        $this->tambahLiteral($graph, $museum, self::SDP.'admissionNote', $this->literalTeks($record['admissionNote'] ?? null));
+        $this->tambahLiteral($graph, $museum, self::SDP.'governingBody', $this->literalTeks($record['governingBody'] ?? null));
+        $this->tambahLiteral($graph, $museum, self::SDP.'openingHours', $this->literalTeks($record['openingHours'] ?? null));
+        $this->tambahLiteral($graph, $museum, self::SDP.'verificationStatus', $this->literalTeks($record['verificationStatus'] ?? null));
+        $this->tambahLiteral($graph, $museum, self::SDP.'establishedYear', $this->literalBertipe($record['establishedYear'] ?? null, self::XSD_GYEAR));
+        $this->tambahLiteral($graph, $museum, self::SDP.'latitude', $this->literalBertipe($record['latitude'] ?? null, self::XSD_DECIMAL));
+        $this->tambahLiteral($graph, $museum, self::SDP.'longitude', $this->literalBertipe($record['longitude'] ?? null, self::XSD_DECIMAL));
+        $this->tambahLiteral($graph, $museum, self::SDP.'collectionSize', $this->literalBertipe($record['collectionSize'] ?? null, self::XSD_INTEGER));
+        $this->tambahLiteral($graph, $museum, self::SDP.'imageUrl', $this->literalBertipe($record['imageUrl'] ?? null, self::XSD_ANYURI));
+        $this->tambahLiteral($graph, $museum, self::SDP.'officialUrl', $this->literalBertipe($record['officialUrl'] ?? null, self::XSD_ANYURI));
 
         foreach ($this->daftar($record['history'] ?? null) as $paragraf) {
-            $this->tambahLiteral($graph, $museum, self::SDP.'history', $this->teks($paragraf));
+            $this->tambahLiteral($graph, $museum, self::SDP.'history', $this->literalTeks($paragraf));
         }
 
         $this->tulisLokasi($graph, $museum, $record);
@@ -223,7 +254,7 @@ final class MuseumGraphBuilder
         $tipe = [];
 
         foreach ($this->daftar($record['types'] ?? null) as $jenis) {
-            $isi = $this->isi($jenis);
+            $isi = $this->teksBersih($jenis);
             if ($isi !== '') {
                 $tipe[$isi] = true;
             }
@@ -274,7 +305,7 @@ final class MuseumGraphBuilder
 
     private function tulisProvinsi(Graph $graph, mixed $province): ?string
     {
-        $nama = $this->isi($province);
+        $nama = $this->teksBersih($province);
         if ($nama === '') {
             return null;
         }
@@ -293,7 +324,7 @@ final class MuseumGraphBuilder
 
     private function tulisKota(Graph $graph, mixed $city, ?string $provinsi): ?string
     {
-        $nama = $this->isi($city);
+        $nama = $this->teksBersih($city);
         if ($nama === '') {
             return null;
         }
@@ -316,7 +347,7 @@ final class MuseumGraphBuilder
 
     private function tulisTema(Graph $graph, mixed $theme): ?string
     {
-        $kunci = $this->isi($theme);
+        $kunci = $this->teksBersih($theme);
         if ($kunci === '') {
             return null;
         }
@@ -327,7 +358,7 @@ final class MuseumGraphBuilder
         }
 
         $this->ditulis[$iri] = true;
-        $label = $this->isi($this->vocab['themeLabels'][$kunci] ?? null);
+        $label = $this->teksBersih($this->vocab['themeLabels'][$kunci] ?? null);
 
         $graph->addResource($iri, self::RDF_TYPE, self::SDP.'Theme');
         $graph->addLiteral($iri, self::SDP.'name', Literal::create($label === '' ? $kunci : $label, 'id'));
@@ -337,7 +368,7 @@ final class MuseumGraphBuilder
 
     private function tulisEra(Graph $graph, mixed $era): ?string
     {
-        $kunci = $this->isi($era);
+        $kunci = $this->teksBersih($era);
         if ($kunci === '') {
             return null;
         }
@@ -348,7 +379,7 @@ final class MuseumGraphBuilder
         }
 
         $this->ditulis[$iri] = true;
-        $label = $this->isi($this->vocab['eraLabels'][$kunci] ?? null);
+        $label = $this->teksBersih($this->vocab['eraLabels'][$kunci] ?? null);
 
         $graph->addResource($iri, self::RDF_TYPE, self::SDP.'Era');
         $graph->addLiteral($iri, self::SDP.'name', Literal::create($label === '' ? $kunci : $label, 'id'));
@@ -374,12 +405,12 @@ final class MuseumGraphBuilder
         $graph->addResource($iri, self::RDF_TYPE, self::SDP.'Chapter');
         $graph->addLiteral($iri, self::SDP.'chapterIndex', Literal::create($nomor, null, self::XSD_INTEGER));
 
-        $judul = $this->teks($bab['title'] ?? null);
+        $judul = $this->literalTeks($bab['title'] ?? null);
         if ($judul !== null) {
             $graph->addLiteral($iri, self::SDP.'chapterTitle', $judul);
         }
 
-        $label = $this->teks($bab['label'] ?? null);
+        $label = $this->literalTeks($bab['label'] ?? null);
         if ($label !== null) {
             $graph->addLiteral($iri, self::SDP.'name', $label);
         }
@@ -389,7 +420,7 @@ final class MuseumGraphBuilder
 
     private function tulisKoleksi(Graph $graph, mixed $kategori): ?string
     {
-        $isi = $this->isi($kategori);
+        $isi = $this->teksBersih($kategori);
         if ($isi === '') {
             return null;
         }
@@ -421,14 +452,14 @@ final class MuseumGraphBuilder
         $graph->addResource($museum, self::SDP.'hasExhibit', $iri);
         $graph->addLiteral($iri, self::SDP.'exhibitIndex', Literal::create($index + 1, null, self::XSD_INTEGER));
 
-        $judul = $this->teks($pameran['title'] ?? null);
+        $judul = $this->literalTeks($pameran['title'] ?? null);
         $this->tambahLiteral($graph, $iri, self::SDP.'name', $judul);
         $this->tambahLiteral($graph, $iri, self::SDP.'exhibitTitle', $judul);
-        $this->tambahLiteral($graph, $iri, self::SDP.'exhibitDescription', $this->teks($pameran['description'] ?? null));
-        $this->tambahLiteral($graph, $iri, self::SDP.'exhibitPeriod', $this->teks($pameran['period'] ?? null));
-        $this->tambahLiteral($graph, $iri, self::SDP.'exhibitOrigin', $this->teks($pameran['origin'] ?? null));
-        $this->tambahLiteral($graph, $iri, self::SDP.'exhibitMaterial', $this->teks($pameran['material'] ?? null));
-        $this->tambahLiteral($graph, $iri, self::SDP.'exhibitHighlight', $this->angka($pameran['highlight'] ?? null, self::XSD_BOOLEAN));
+        $this->tambahLiteral($graph, $iri, self::SDP.'exhibitDescription', $this->literalTeks($pameran['description'] ?? null));
+        $this->tambahLiteral($graph, $iri, self::SDP.'exhibitPeriod', $this->literalTeks($pameran['period'] ?? null));
+        $this->tambahLiteral($graph, $iri, self::SDP.'exhibitOrigin', $this->literalTeks($pameran['origin'] ?? null));
+        $this->tambahLiteral($graph, $iri, self::SDP.'exhibitMaterial', $this->literalTeks($pameran['material'] ?? null));
+        $this->tambahLiteral($graph, $iri, self::SDP.'exhibitHighlight', $this->literalBertipe($pameran['highlight'] ?? null, self::XSD_BOOLEAN));
     }
 
     private function tulisFoto(Graph $graph, string $museum, int $index, mixed $foto): void
@@ -443,23 +474,23 @@ final class MuseumGraphBuilder
         $graph->addResource($museum, self::SDP.'hasImage', $iri);
         $graph->addLiteral($iri, self::SDP.'imageIndex', Literal::create($index + 1, null, self::XSD_INTEGER));
 
-        $judul = $this->teks($foto['title'] ?? null) ?? $this->teks($foto['caption'] ?? null) ?? $this->teks($foto['alt'] ?? null);
+        $judul = $this->literalTeks($foto['title'] ?? null) ?? $this->literalTeks($foto['caption'] ?? null) ?? $this->literalTeks($foto['alt'] ?? null);
         $this->tambahLiteral($graph, $iri, self::SDP.'name', $judul);
-        $this->tambahLiteral($graph, $iri, self::SDP.'imageTitle', $this->teks($foto['title'] ?? null));
-        $this->tambahLiteral($graph, $iri, self::SDP.'imageAlt', $this->teks($foto['alt'] ?? null));
-        $this->tambahLiteral($graph, $iri, self::SDP.'imageCaption', $this->teks($foto['caption'] ?? null));
-        $this->tambahLiteral($graph, $iri, self::SDP.'imageBackground', $this->teks($foto['background'] ?? null));
-        $this->tambahLiteral($graph, $iri, self::SDP.'imagePeriod', $this->teks($foto['period'] ?? null));
-        $this->tambahLiteral($graph, $iri, self::SDP.'imageCredit', $this->teks($foto['credit'] ?? null));
-        $this->tambahLiteral($graph, $iri, self::SDP.'imageLicense', $this->teks($foto['license'] ?? null));
-        $this->tambahLiteral($graph, $iri, self::SDP.'imageLicenseUrl', $this->angka($foto['licenseUrl'] ?? null, self::XSD_ANYURI));
-        $this->tambahLiteral($graph, $iri, self::SDP.'imageSource', $this->angka($foto['sourceUrl'] ?? null, self::XSD_ANYURI));
+        $this->tambahLiteral($graph, $iri, self::SDP.'imageTitle', $this->literalTeks($foto['title'] ?? null));
+        $this->tambahLiteral($graph, $iri, self::SDP.'imageAlt', $this->literalTeks($foto['alt'] ?? null));
+        $this->tambahLiteral($graph, $iri, self::SDP.'imageCaption', $this->literalTeks($foto['caption'] ?? null));
+        $this->tambahLiteral($graph, $iri, self::SDP.'imageBackground', $this->literalTeks($foto['background'] ?? null));
+        $this->tambahLiteral($graph, $iri, self::SDP.'imagePeriod', $this->literalTeks($foto['period'] ?? null));
+        $this->tambahLiteral($graph, $iri, self::SDP.'imageCredit', $this->literalTeks($foto['credit'] ?? null));
+        $this->tambahLiteral($graph, $iri, self::SDP.'imageLicense', $this->literalTeks($foto['license'] ?? null));
+        $this->tambahLiteral($graph, $iri, self::SDP.'imageLicenseUrl', $this->literalBertipe($foto['licenseUrl'] ?? null, self::XSD_ANYURI));
+        $this->tambahLiteral($graph, $iri, self::SDP.'imageSource', $this->literalBertipe($foto['sourceUrl'] ?? null, self::XSD_ANYURI));
         // Museum dan node foto sama-sama menulis `sdp:imageUrl`; keduanya sengaja dipertahankan.
-        $this->tambahLiteral($graph, $iri, self::SDP.'imageUrl', $this->angka($foto['src'] ?? null, self::XSD_ANYURI));
+        $this->tambahLiteral($graph, $iri, self::SDP.'imageUrl', $this->literalBertipe($foto['src'] ?? null, self::XSD_ANYURI));
 
         $nomor = 0;
         foreach ($this->daftar($foto['detail'] ?? null) as $poin) {
-            $teks = $this->teks($poin);
+            $teks = $this->literalTeks($poin);
             if ($teks === null) {
                 continue;
             }
@@ -481,19 +512,19 @@ final class MuseumGraphBuilder
         }
 
         $iri = $museum.'/source/'.($index + 1);
-        $label = $this->teks($sumber['label'] ?? null);
+        $label = $this->literalTeks($sumber['label'] ?? null);
 
         $graph->addResource($iri, self::RDF_TYPE, self::SDP.'Source');
         $graph->addResource($museum, self::SDP.'hasSource', $iri);
         $graph->addLiteral($iri, self::SDP.'sourceIndex', Literal::create($index + 1, null, self::XSD_INTEGER));
         $this->tambahLiteral($graph, $iri, self::SDP.'name', $label);
         $this->tambahLiteral($graph, $iri, self::SDP.'sourceLabel', $label);
-        $this->tambahLiteral($graph, $iri, self::SDP.'sourceUrl', $this->angka($sumber['url'] ?? null, self::XSD_ANYURI));
+        $this->tambahLiteral($graph, $iri, self::SDP.'sourceUrl', $this->literalBertipe($sumber['url'] ?? null, self::XSD_ANYURI));
     }
 
     private function tulisFasilitas(Graph $graph, string $museum, int $index, mixed $fasilitas): void
     {
-        $nama = $this->teks($fasilitas);
+        $nama = $this->literalTeks($fasilitas);
         if ($nama === null) {
             return;
         }
@@ -511,7 +542,7 @@ final class MuseumGraphBuilder
      */
     private function tulisPendiri(Graph $graph, string $museum, int $index, mixed $pendiri): void
     {
-        $nama = $this->teks($pendiri);
+        $nama = $this->literalTeks($pendiri);
         if ($nama === null) {
             return;
         }
@@ -529,7 +560,7 @@ final class MuseumGraphBuilder
      */
     private function tulisHeritage(Graph $graph, string $museum, int $index, mixed $warisan): void
     {
-        $label = $this->teks($warisan);
+        $label = $this->literalTeks($warisan);
         if ($label === null) {
             return;
         }
@@ -548,7 +579,7 @@ final class MuseumGraphBuilder
     private function tulisRelasi(Graph $graph): void
     {
         foreach ($this->records as $record) {
-            $slug = $this->isi($record['slug'] ?? null);
+            $slug = $this->teksBersih($record['slug'] ?? null);
             if ($slug === '') {
                 continue;
             }
@@ -556,7 +587,7 @@ final class MuseumGraphBuilder
             $dari = self::RES.'museum/'.$slug;
 
             foreach ($this->daftar($record['relatedSlugs'] ?? null) as $target) {
-                $keSlug = $this->isi($target);
+                $keSlug = $this->teksBersih($target);
                 if ($keSlug === '') {
                     continue;
                 }
@@ -580,9 +611,9 @@ final class MuseumGraphBuilder
     /**
      * Teks `@id`; `null` atau string kosong (termasuk spasi saja) tidak menghasilkan triple.
      */
-    private function teks(mixed $nilai): ?Literal
+    private function literalTeks(mixed $nilai): ?Literal
     {
-        $isi = $this->isi($nilai);
+        $isi = $this->teksBersih($nilai);
         if ($isi === '') {
             return null;
         }
@@ -593,7 +624,7 @@ final class MuseumGraphBuilder
     /**
      * Literal bertipe; `null` atau nilai kosong tidak menghasilkan triple.
      */
-    private function angka(mixed $nilai, string $datatype): ?Literal
+    private function literalBertipe(mixed $nilai, string $datatype): ?Literal
     {
         if ($nilai === null) {
             return null;
@@ -607,7 +638,7 @@ final class MuseumGraphBuilder
             return Literal::create($nilai, null, $datatype);
         }
 
-        $isi = $this->isi($nilai);
+        $isi = $this->teksBersih($nilai);
         if ($isi === '') {
             return null;
         }
@@ -617,13 +648,23 @@ final class MuseumGraphBuilder
 
     /**
      * Lowercase, non-alfanumerik menjadi `-`, lalu `-` di ujung dibuang.
+     *
+     * Slug kosong ditolak: tanpa galat, dua nama non-latin (mis. aksara non-ASCII)
+     * akan menyatu ke satu IRI seperti `res:province/` tanpa ada yang menyadarinya.
      */
     private function slug(string $teks): string
     {
         $slug = strtolower(trim($teks));
         $slug = preg_replace('/[^a-z0-9]+/', '-', $slug) ?? '';
+        $slug = trim($slug, '-');
 
-        return trim($slug, '-');
+        if ($slug === '') {
+            throw new InvalidArgumentException(
+                "Nama \"{$teks}\" tidak menghasilkan slug IRI yang sah; gunakan nama berhuruf latin/angka"
+            );
+        }
+
+        return $slug;
     }
 
     private function nomorBab(mixed $chapter): ?int
@@ -667,7 +708,7 @@ final class MuseumGraphBuilder
         return array_values($nilai);
     }
 
-    private function isi(mixed $nilai): string
+    private function teksBersih(mixed $nilai): string
     {
         return is_scalar($nilai) ? trim((string) $nilai) : '';
     }
@@ -677,7 +718,7 @@ final class MuseumGraphBuilder
         $terlihat = [];
 
         foreach ($this->records as $record) {
-            $slug = $this->isi($record['slug'] ?? null);
+            $slug = $this->teksBersih($record['slug'] ?? null);
 
             if ($slug === '') {
                 throw new InvalidArgumentException('slug museum kosong; dua entitas akan saling menimpa');
@@ -692,22 +733,38 @@ final class MuseumGraphBuilder
     }
 
     /**
+     * Kegagalan I/O dan JSON rusak adalah `RuntimeException`, bukan
+     * `InvalidArgumentException` — yang terakhir hanya untuk argumen pemanggil
+     * (mis. slug kosong/duplikat).
+     *
      * @return array<int|string, mixed>
      */
     private static function bacaJson(string $path): array
     {
         if (! is_file($path)) {
-            throw new InvalidArgumentException("Berkas tidak ditemukan: {$path}");
+            throw new RuntimeException("Berkas tidak ditemukan: {$path}");
+        }
+
+        if (! is_readable($path)) {
+            throw new RuntimeException("Berkas tidak bisa dibaca: {$path}");
         }
 
         $isi = file_get_contents($path);
         if ($isi === false) {
-            throw new InvalidArgumentException("Berkas tidak bisa dibaca: {$path}");
+            throw new RuntimeException("Berkas tidak bisa dibaca: {$path}");
         }
 
         $data = json_decode($isi, true);
+        if (json_last_error() !== JSON_ERROR_NONE) {
+            throw new RuntimeException(
+                "JSON tidak valid: {$path} (".json_last_error_msg().')'
+            );
+        }
+
         if (! is_array($data)) {
-            throw new InvalidArgumentException("JSON tidak valid: {$path}");
+            throw new RuntimeException(
+                "JSON tidak valid: {$path} (isi puncak harus objek atau larik JSON)"
+            );
         }
 
         return $data;
