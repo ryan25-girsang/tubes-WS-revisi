@@ -45,7 +45,7 @@ class MuseumValidator
         $slugs = [];
         foreach ($records as $record) {
             $slug = $this->str($record['slug'] ?? null);
-            if ($slug !== '') {
+            if (! $this->blank($slug)) {
                 $slugs[$slug] = true;
             }
         }
@@ -54,7 +54,7 @@ class MuseumValidator
 
         foreach ($records as $record) {
             $slug = $this->str($record['slug'] ?? null);
-            $label = $slug === '' ? '(tanpa-slug)' : $slug;
+            $label = $this->blank($slug) ? '(tanpa-slug)' : $slug;
 
             $this->validateIdentity($label, $slug, $seen, $findings);
             $this->validateText($label, $record, $findings);
@@ -64,7 +64,7 @@ class MuseumValidator
             $this->validateGallery($label, $record, $findings);
             $this->validateExhibits($label, $record, $findings);
             $this->validateTypes($label, $record, $findings);
-            $this->validateRelated($label, $record, $slugs, $findings);
+            $this->validateRelated($label, $slug, $record, $slugs, $findings);
             $this->validateVerification($label, $record, $findings);
         }
 
@@ -93,7 +93,7 @@ class MuseumValidator
      */
     private function validateIdentity(string $label, string $slug, array &$seen, array &$findings): void
     {
-        if ($slug === '') {
+        if ($this->blank($slug)) {
             $findings[] = new Finding($label, 'slug', 'error', 'slug kosong');
 
             return;
@@ -117,7 +117,7 @@ class MuseumValidator
     private function validateText(string $label, array $record, array &$findings): void
     {
         foreach (['name', 'description', 'province', 'city'] as $field) {
-            if ($this->str($record[$field] ?? null) === '') {
+            if ($this->blank($this->str($record[$field] ?? null))) {
                 $findings[] = new Finding($label, $field, 'error', "{$field} kosong");
             }
         }
@@ -165,12 +165,14 @@ class MuseumValidator
     private function validateVocabulary(string $label, array $record, array &$findings): void
     {
         $provinces = $this->vocabList('provinces');
-        if (! in_array($this->str($record['province'] ?? null), $provinces, true)) {
+        $province = $this->str($record['province'] ?? null);
+        // Province kosong sudah dilaporkan oleh aturan 2; jangan gandakan temuan.
+        if (! $this->blank($province) && ! in_array($province, $provinces, true)) {
             $findings[] = new Finding(
                 $label,
                 'province',
                 'error',
-                'provinsi di luar kosakata: '.$this->str($record['province'] ?? null),
+                'provinsi di luar kosakata: '.$province,
             );
         }
 
@@ -412,7 +414,7 @@ class MuseumValidator
      * @param  array<string, bool>  $slugs
      * @param  array<int, Finding>  $findings
      */
-    private function validateRelated(string $label, array $record, array $slugs, array &$findings): void
+    private function validateRelated(string $label, string $slug, array $record, array $slugs, array &$findings): void
     {
         if (! array_key_exists('relatedSlugs', $record)) {
             return;
@@ -426,7 +428,8 @@ class MuseumValidator
         foreach ($related as $index => $target) {
             $target = $this->str($target);
 
-            if ($target === $label) {
+            // Bandingkan dengan slug record, bukan label tampilan.
+            if (! $this->blank($slug) && $target === $slug) {
                 $findings[] = new Finding(
                     $label,
                     "relatedSlugs[{$index}]",
@@ -499,6 +502,14 @@ class MuseumValidator
     private function str(mixed $value): string
     {
         return is_scalar($value) ? (string) $value : '';
+    }
+
+    /**
+     * String yang hanya berisi whitespace dianggap kosong.
+     */
+    private function blank(string $value): bool
+    {
+        return trim($value) === '';
     }
 
     private function isEmpty(mixed $value): bool
