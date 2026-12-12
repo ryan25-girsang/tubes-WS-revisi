@@ -258,6 +258,50 @@ class MuseumGraphBuilderTest extends TestCase
         $this->assertSame(28, $s['museum']);
     }
 
+    /**
+     * `summary($graph)` harus menghitung graf yang diberikan, bukan membangun ulang
+     * graf dari record. Graf yang sengaja berbeda (kosong dan satu triple buatan)
+     * membuat implementasi yang memanggil `$this->build()` di dalam `summary()` gagal.
+     */
+    public function test_ringkasan_tidak_membangun_ulang_graf(): void
+    {
+        $b = $this->builder();
+
+        $kosong = new Graph;
+        $this->assertSame(0, $kosong->countTriples());
+        $this->assertSame(0, $b->summary($kosong)['triple']);
+
+        $satu = new Graph;
+        $satu->addResource(
+            'https://museumsumatera.id/resource/museum/museum-uji',
+            '<https://museumsumatera.id/ontology#relatedMuseum>',
+            'https://museumsumatera.id/resource/museum/museum-lain',
+        );
+        $this->assertSame(1, $satu->countTriples());
+        $this->assertSame(1, $b->summary($satu)['triple']);
+
+        // Angka non-triple tetap dihitung dari record, bukan dari graf.
+        $this->assertSame(28, $b->summary($kosong)['museum']);
+    }
+
+    /**
+     * `$ditulis` adalah state antar-node di dalam satu build. Bila tidak direset di awal
+     * `build()`, build kedua pada instance yang sama melewatkan node bersama
+     * (provinsi, kota, tema, era, bab, koleksi) sehingga grafnya menyusut.
+     */
+    public function test_build_dua_kali_pada_instance_sama_menghasilkan_graf_identik(): void
+    {
+        $b = $this->builder();
+
+        $pertama = $b->build();
+        $kedua = $b->build();
+
+        $this->assertSame(4362, $pertama->countTriples());
+        $this->assertSame($pertama->countTriples(), $kedua->countTriples());
+        $this->assertSame($pertama->toRdfPhp(), $kedua->toRdfPhp());
+        $this->assertSame($pertama->serialise('turtle'), $kedua->serialise('turtle'));
+    }
+
     public function test_from_files_berkas_tidak_ada_melempar_runtime_exception(): void
     {
         $vocab = __DIR__.'/../../data/vocabularies.json';
@@ -296,6 +340,7 @@ class MuseumGraphBuilderTest extends TestCase
     public function test_slug_kosong_ditolak(): void
     {
         $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessageMatches('/slug/');
         $this->satuMuseum(['province' => '東京'])->build();
     }
 
