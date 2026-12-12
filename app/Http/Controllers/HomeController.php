@@ -3,8 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Semantic\Queries\ChapterQueries;
+use App\Services\FusekiException;
 use Illuminate\Contracts\View\View;
-use RuntimeException;
 
 class HomeController extends Controller
 {
@@ -19,17 +19,11 @@ class HomeController extends Controller
             $hero = $this->chapters->heroImages();
             $featured = $this->chapters->featured();
             $totals = $this->chapters->totals();
-
-            // Bukti penalaran: diambil dari Fuseki, bukan ditulis `true` di view.
-            // `museum-negeri-aceh` hanya bertipe sdp:StateMuseum di data; fakta
-            // bahwa ia juga sdp:Museum adalah hasil reasoner rdfs:subClassOf.
-            $askProof = $this->chapters->askProof();
-        } catch (RuntimeException) {
+        } catch (FusekiException) {
             $counts = null;
             $hero = [];
             $featured = [];
             $totals = null;
-            $askProof = null;
         }
 
         return view('pages.home', [
@@ -37,8 +31,6 @@ class HomeController extends Controller
             'hero' => $hero,
             'featured' => $featured,
             'totals' => $totals,
-            'askProof' => $askProof,
-            'askProofQuery' => $this->chapters->askProofQuery(),
             'definitions' => ChapterQueries::DEFINITIONS,
             'roman' => ChapterQueries::ROMAN,
         ]);

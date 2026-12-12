@@ -82,26 +82,6 @@
             </p>
         @endif
 
-        {{-- Bukti penalaran (materi P12). Hasilnya dari FusekiClient::ask(),
-             bukan ditulis `true` di sini. --}}
-        <section class="proof">
-            <div class="proof-head">
-                <span class="proof-label">Bukti penalaran</span>
-                <span class="proof-badge {{ $askProof === true ? 'is-true' : '' }}">
-                    {{ $askProof === null ? 'tidak tersedia' : ($askProof ? 'true' : 'false') }}
-                </span>
-            </div>
-
-            <pre class="proof-query">{{ $askProofQuery }}</pre>
-
-            <p class="proof-note">
-                <code>museum-negeri-aceh</code> hanya ditulis sebagai <code>sdp:StateMuseum</code>
-                di data. Fakta bahwa ia juga sebuah <code>sdp:Museum</code> tidak pernah ditulis
-                siapa pun — itu hasil penalaran <code>rdfs:subClassOf</code> oleh reasoner
-                Apache Jena.
-            </p>
-        </section>
-
         <div class="section-head">
             <div>
                 <h2>Museum pilihan</h2>
@@ -133,31 +113,5 @@
                 dapat dihubungi.
             </p>
         @endforelse
-
-        {{-- Tiga paragraf penutup, diminta bagian 6 langkah 2. --}}
-        <div class="notes">
-            <div>
-                <h3>Metode</h3>
-                <p>
-                    Data museum disimpan sebagai RDF di Apache Jena Fuseki dan dibaca lewat
-                    SPARQL. Jumlah museum tiap bab dihitung dari graf dengan <code>GROUP BY</code>,
-                    bukan ditulis di halaman.
-                </p>
-            </div>
-            <div>
-                <h3>Cakupan</h3>
-                <p>
-                    Tujuh bab, sepuluh provinsi, enam tema koleksi. Seluruh data masih dalam
-                    tahap verifikasi.
-                </p>
-            </div>
-            <div>
-                <h3>Cara membaca</h3>
-                <p>
-                    Mulai dari Bab I lalu ikuti tautan bab berikutnya, atau cari langsung
-                    nama museum, kota, atau tema lewat kotak pencarian di atas.
-                </p>
-            </div>
-        </div>
     </div>
 @endsection

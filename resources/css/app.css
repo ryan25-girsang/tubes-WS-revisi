@@ -707,114 +707,6 @@ footer.wrap {
     color: var(--ink-soft);
 }
 
-/* --- Bukti penalaran (ASK) --- */
-
-.proof {
-    grid-column: span 6;
-    margin-top: 2.5rem;
-    padding: 1.35rem 1.4rem 1.25rem;
-    border-radius: var(--radius-sm);
-    background: var(--paper-2);
-    box-shadow: inset 0 0 0 1px var(--rule);
-}
-
-.proof-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 1rem;
-    flex-wrap: wrap;
-}
-
-.proof-label {
-    font-size: 0.6875rem;
-    font-weight: 600;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-    color: var(--ink-soft);
-}
-
-.proof-badge {
-    font-family: var(--font-mono);
-    font-size: 0.8125rem;
-    font-weight: 600;
-    padding: 0.2rem 0.7rem;
-    border-radius: 999px;
-    background: rgba(255, 255, 255, 0.06);
-    color: var(--ink-soft);
-    box-shadow: inset 0 0 0 1px var(--rule);
-}
-
-.proof-badge.is-true {
-    background: rgba(217, 154, 91, 0.18);
-    color: var(--accent);
-    box-shadow: inset 0 0 0 1px rgba(217, 154, 91, 0.45);
-}
-
-.proof-query {
-    margin: 1rem 0 0;
-    padding: 0.95rem 1rem;
-    overflow-x: auto;
-    background: var(--paper);
-    border-radius: 10px;
-    font-family: var(--font-mono);
-    font-size: 0.8125rem;
-    line-height: 1.55;
-    color: var(--ink);
-}
-
-.proof-note {
-    margin: 0.9rem 0 0;
-    max-width: 68ch;
-    font-size: 0.8125rem;
-    line-height: 1.6;
-    color: var(--ink-soft);
-}
-
-.proof-note code,
-.notes code {
-    font-family: var(--font-mono);
-    font-size: 0.9em;
-    padding: 0.05rem 0.3rem;
-    border-radius: 4px;
-    background: rgba(255, 255, 255, 0.07);
-}
-
-/* --- Tiga paragraf penutup --- */
-
-.notes {
-    grid-column: span 6;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 1.5rem;
-    margin-top: 2.5rem;
-    padding-top: 1.75rem;
-    border-top: 1px solid var(--rule);
-}
-
-@media (min-width: 760px) {
-    .notes {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 2.5rem;
-    }
-}
-
-.notes h3 {
-    font-size: 0.6875rem;
-    font-weight: 600;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-    color: var(--ink-soft);
-    margin: 0 0 0.5rem;
-}
-
-.notes p {
-    margin: 0;
-    font-size: 0.875rem;
-    line-height: 1.6;
-    color: var(--ink-soft);
-}
-
 /* --- Peringatan data --- */
 
 .data-warning {    grid-column: span 6;
@@ -827,8 +719,418 @@ footer.wrap {
     color: var(--ink);
 }
 
-/* --- Panel query SPARQL (dipakai semua halaman) --- */
+/* === Halaman Museum === */
 
+.museum-hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2rem;
+    align-items: start;
+    padding-block: 2rem 0;
+}
+
+@media (min-width: 900px) {
+    .museum-hero {
+        grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+        gap: 3rem;
+    }
+}
+
+.museum-hero > * {
+    min-width: 0;
+}
+
+.museum-hero-photo {
+    margin: 0;
+    border-radius: var(--radius);
+    overflow: hidden;
+    background: var(--block);
+    box-shadow: inset 0 0 0 1px var(--rule);
+    aspect-ratio: 4 / 3;
+}
+
+.museum-hero-photo img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.museum-hero-body {
+    padding-block: 0.5rem;
+}
+
+.museum-back {
+    display: inline-block;
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    text-decoration: none;
+    color: var(--ink-soft);
+}
+
+.museum-back:hover {
+    color: var(--accent);
+}
+
+.museum-place {
+    margin: 1.25rem 0 0;
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--accent);
+}
+
+.museum-hero-body h1 {
+    font-size: clamp(1.9rem, 4.2vw, 3rem);
+    letter-spacing: -0.04em;
+    line-height: 1.03;
+    margin: 0.5rem 0 0;
+}
+
+.museum-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 1.25rem;
+    margin-top: 1rem;
+    font-size: 0.8125rem;
+    color: var(--ink-soft);
+}
+
+.museum-meta strong {
+    font-weight: 600;
+    color: var(--ink);
+}
+
+.museum-badges {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem;
+    margin-top: 1.1rem;
+}
+
+.verifikasi {
+    font-size: 0.625rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 0.25rem 0.65rem;
+    border-radius: 999px;
+}
+
+.verifikasi.is-ok {
+    background: rgba(217, 154, 91, 0.16);
+    color: var(--accent);
+    box-shadow: inset 0 0 0 1px rgba(217, 154, 91, 0.4);
+}
+
+.verifikasi.is-warn {
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--ink-soft);
+    box-shadow: inset 0 0 0 1px var(--rule);
+}
+
+.chip {
+    display: inline-block;
+    font-size: 0.625rem;
+    letter-spacing: 0.04em;
+    padding: 0.25rem 0.65rem;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--ink-soft);
+    box-shadow: inset 0 0 0 1px var(--rule);
+}
+
+.museum-desc {
+    margin: 1.25rem 0 0;
+    max-width: 56ch;
+    font-size: 0.9375rem;
+    line-height: 1.65;
+    color: var(--ink-soft);
+}
+
+/* --- Bagian umum halaman museum --- */
+
+.museum-section {
+    margin-top: 3rem;
+    padding-top: 2rem;
+    border-top: 1px solid var(--rule);
+}
+
+.museum-section h2 {
+    font-size: 1.3125rem;
+    letter-spacing: -0.03em;
+    margin: 0 0 1rem;
+}
+
+.museum-section > p {
+    margin: 0 0 0.9rem;
+    max-width: 68ch;
+    font-size: 0.9375rem;
+    line-height: 1.7;
+    color: var(--ink-soft);
+}
+
+.section-head-inline {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1rem;
+}
+
+.section-head-inline h2 {
+    margin: 0;
+}
+
+/* --- Daftar pameran --- */
+
+.exhibit-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.exhibit-list li {
+    display: grid;
+    grid-template-columns: 2.25rem minmax(0, 1fr);
+    gap: 0.9rem;
+    padding: 1.1rem 0;
+    border-bottom: 1px solid var(--rule);
+}
+
+.exhibit-list li:first-child {
+    border-top: 1px solid var(--rule);
+}
+
+.exhibit-number {
+    font-size: 0.6875rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--accent);
+    padding-top: 0.2rem;
+}
+
+.exhibit-list h3 {
+    font-size: 0.9375rem;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    line-height: 1.3;
+}
+
+.exhibit-meta {
+    margin: 0.2rem 0 0;
+    font-size: 0.75rem;
+    color: var(--ink-soft);
+}
+
+.exhibit-desc {
+    margin: 0.45rem 0 0;
+    max-width: 66ch;
+    font-size: 0.875rem;
+    line-height: 1.65;
+    color: var(--ink-soft);
+}
+
+/* --- Galeri --- */
+
+.gallery-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+}
+
+@media (min-width: 640px) {
+    .gallery-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+.gallery-card {
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+    background: var(--paper-2);
+    box-shadow: inset 0 0 0 1px var(--rule);
+}
+
+.gallery-card > img {
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    object-fit: cover;
+    display: block;
+    border-bottom: 1px solid var(--rule);
+}
+
+.gallery-card figcaption {
+    padding: 1rem 1.1rem 1.15rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    flex: 1;
+}
+
+.gallery-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem;
+}
+
+.gallery-index {
+    font-size: 0.625rem;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--accent);
+}
+
+.gallery-period {
+    font-size: 0.6875rem;
+    color: var(--ink-soft);
+}
+
+.gallery-card h3 {
+    font-size: 0.9375rem;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    line-height: 1.3;
+}
+
+.gallery-bg {
+    margin: 0;
+    font-size: 0.8125rem;
+    line-height: 1.6;
+    color: var(--ink-soft);
+}
+
+.gallery-detail {
+    margin: 0.15rem 0 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    font-size: 0.8125rem;
+    line-height: 1.55;
+    color: var(--ink-soft);
+}
+
+.gallery-detail li {
+    display: flex;
+    gap: 0.5rem;
+}
+
+.gallery-detail li::before {
+    content: "â€”";
+    color: var(--accent);
+    flex: none;
+}
+
+.gallery-credit {
+    margin: auto 0 0;
+    padding-top: 0.6rem;
+    font-size: 0.6875rem;
+    line-height: 1.5;
+    color: var(--ink-soft);
+}
+
+/* --- Benang merah --- */
+
+.related-list {
+    list-style: none;
+    margin: 0.5rem 0 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.85rem;
+}
+
+@media (min-width: 700px) {
+    .related-list {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 1.1rem 2rem;
+    }
+}
+
+.related-list li {
+    padding: 0.85rem 0 0.85rem 1rem;
+    border-left: 2px solid var(--accent);
+}
+
+.related-list a {
+    font-size: 0.9375rem;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    text-decoration: none;
+}
+
+.related-list a:hover {
+    color: var(--accent);
+}
+
+.related-score {
+    display: block;
+    font-size: 0.625rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+    margin-top: 0.15rem;
+}
+
+.related-list p {
+    margin: 0.35rem 0 0;
+    font-size: 0.8125rem;
+    line-height: 1.55;
+    color: var(--ink-soft);
+}
+
+/* --- Sumber --- */
+
+.source-list {
+    margin: 0;
+    padding-left: 1.1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    font-size: 0.875rem;
+}
+
+.source-list a {
+    text-decoration-color: var(--rule);
+}
+
+.source-list a:hover {
+    color: var(--accent);
+}
+
+/* --- Halaman pesan (Fuseki mati / tidak ditemukan) --- */
+
+.page-message {
+    padding-block: 4rem 2rem;
+    max-width: 44rem;
+}
+
+.page-message h1 {
+    font-size: clamp(1.75rem, 3.4vw, 2.5rem);
+    letter-spacing: -0.035em;
+    margin: 0.6rem 0 0;
+}
+
+.page-message > p {
+    margin: 1rem 0 0;
+    font-size: 0.9375rem;
+    line-height: 1.7;
+    color: var(--ink-soft);
+}
+
+/* --- Panel query SPARQL (dipakai semua halaman) --- */
 .query-panel {
     margin-top: 2.5rem;
     border-radius: var(--radius-sm);
