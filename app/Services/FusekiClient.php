@@ -49,7 +49,7 @@ class FusekiClient
         $this->queryEndpoint = $queryEndpoint ?? (string) config('museum.fuseki.query');
         $this->updateEndpoint = $updateEndpoint ?? (string) config('museum.fuseki.update');
         $this->dataEndpoint = $dataEndpoint ?? (string) config('museum.fuseki.data');
-        $this->timeout = $timeout ?? (int) config('museum.fuseki.timeout', 30);
+        $this->timeout = max(1, $timeout ?? (int) config('museum.fuseki.timeout', 30));
     }
 
     /**
@@ -82,6 +82,12 @@ class FusekiClient
         }
 
         $variabel = is_array($json['head']['vars'] ?? null) ? $json['head']['vars'] : [];
+
+        foreach ($variabel as $var) {
+            if (! is_scalar($var)) {
+                throw new FusekiException("Balasan Fuseki tidak dapat dibaca di {$endpoint} (status {$response->status()}).");
+            }
+        }
 
         $baris = [];
 
@@ -191,7 +197,12 @@ class FusekiClient
     }
 
     /**
-     * Tolak endpoint kosong sebelum ada request apa pun.
+     * Tolak endpoint kosong atau tidak berbentuk URL absolut sebelum ada request apa pun.
+     *
+     * Tanpa pemeriksaan scheme+host, nilai seperti `http://` di `.env` baru meledak di
+     * dalam Guzzle sebagai `MalformedUriException` (turunan `InvalidArgumentException`,
+     * bukan `RuntimeException`), sehingga lolos dari janji "semua kegagalan transport
+     * keluar sebagai FusekiException".
      *
      * @throws FusekiException
      */
@@ -203,6 +214,15 @@ class FusekiClient
             throw new FusekiException(
                 "Endpoint Fuseki untuk {$nama} belum diisi. "
                 .'Isi FUSEKI_'.strtoupper($nama).'_ENDPOINT di .env atau config/museum.php.',
+            );
+        }
+
+        $bagian = parse_url($endpoint);
+
+        if ($bagian === false || ! isset($bagian['scheme'], $bagian['host'])) {
+            throw new FusekiException(
+                "Endpoint Fuseki tidak valid: {$endpoint}. "
+                .'Periksa FUSEKI_'.strtoupper($nama).'_ENDPOINT di .env atau config/museum.php.',
             );
         }
 
