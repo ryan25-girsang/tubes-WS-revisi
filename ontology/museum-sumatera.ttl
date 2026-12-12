@@ -1,0 +1,466 @@
+@prefix sdp:  <https://museumsumatera.id/ontology#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix owl:  <http://www.w3.org/2002/07/owl#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+@prefix geo:  <http://www.w3.org/2003/01/geo/wgs84_pos#> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
+@prefix res:  <https://museumsumatera.id/resource/> .
+
+@prefix : <https://museumsumatera.id/ontology#> .
+
+<https://museumsumatera.id/ontology> a owl:Ontology ;
+    rdfs:label "Ontologi Museum Sumatera"@id ;
+    rdfs:comment "Ontologi untuk data museum di Pulau Sumatera. Setiap properti punya satu arti; tidak ada properti bermakna ganda."@id ;
+    owl:versionInfo "1.1.0" ;
+    dcterms:created "2026-02-16"^^xsd:date ;
+    dcterms:modified "2026-02-17"^^xsd:date .
+
+# ---------------------------------------------------------------- Kelas
+
+sdp:Museum a owl:Class ;
+    rdfs:label "Museum"@id ;
+    rdfs:comment "Sebuah museum di Pulau Sumatera."@id .
+
+sdp:Province a owl:Class ;
+    rdfs:label "Provinsi"@id ;
+    rdfs:comment "Provinsi di Pulau Sumatera."@id .
+
+sdp:City a owl:Class ;
+    rdfs:label "Kota atau Kabupaten"@id ;
+    rdfs:comment "Lokasi kota atau kabupaten tempat museum berada."@id .
+
+sdp:Theme a owl:Class ;
+    rdfs:label "Tema"@id ;
+    rdfs:comment "Tema koleksi museum."@id .
+
+sdp:Era a owl:Class ;
+    rdfs:label "Era"@id ;
+    rdfs:comment "Periode sejarah yang diwakili koleksi museum."@id .
+
+sdp:Chapter a owl:Class ;
+    rdfs:label "Bab"@id ;
+    rdfs:comment "Bab dalam alur pameran, dari Aceh hingga Lampung."@id .
+
+sdp:Collection a owl:Class ;
+    rdfs:label "Koleksi"@id ;
+    rdfs:comment "Klasifikasi koleksi yang dimiliki museum."@id .
+
+sdp:StateMuseum a owl:Class ;
+    rdfs:label "Museum Negeri"@id ;
+    rdfs:comment "Museum yang dikelola pemerintah."@id ;
+    rdfs:subClassOf sdp:Museum ;
+    owl:disjointWith sdp:PrivateMuseum .
+
+sdp:SiteMuseum a owl:Class ;
+    rdfs:label "Museum Situs"@id ;
+    rdfs:comment "Museum situs atau bangunan bersejarah."@id ;
+    rdfs:subClassOf sdp:Museum .
+
+sdp:PrivateMuseum a owl:Class ;
+    rdfs:label "Museum Swasta"@id ;
+    rdfs:comment "Museum milik yayasan atau perorangan."@id ;
+    rdfs:subClassOf sdp:Museum .
+
+sdp:Person a owl:Class ;
+    rdfs:label "Tokoh"@id ;
+    rdfs:comment "Orang yang terkait dengan museum."@id .
+
+sdp:Founder a owl:Class ;
+    rdfs:label "Pendiri"@id ;
+    rdfs:subClassOf sdp:Person .
+
+sdp:Curator a owl:Class ;
+    rdfs:label "Kurator"@id ;
+    rdfs:subClassOf sdp:Person .
+
+sdp:Facility a owl:Class ;
+    rdfs:label "Fasilitas"@id ;
+    rdfs:comment "Fasilitas yang tersedia di museum."@id .
+
+sdp:HeritageStatus a owl:Class ;
+    rdfs:label "Status Cagar Budaya"@id ;
+    rdfs:comment "Status penetapan cagar budaya."@id .
+
+# Kelas isi museum. Ketiganya dipakai generator sejak awal (114 pameran,
+# 66 foto, 32 sumber), tetapi baru didaftarkan di sini supaya ontologi tidak
+# lagi memuat individu bertipe kelas yang tidak pernah dideklarasikan.
+sdp:Exhibit a owl:Class ;
+    rdfs:label "Isi Pameran"@id ;
+    rdfs:comment "Satu benda atau bagian pameran di dalam museum."@id .
+
+sdp:Image a owl:Class ;
+    rdfs:label "Foto Galeri"@id ;
+    rdfs:comment "Satu foto galeri beserta kredit dan lisensinya."@id .
+
+sdp:Source a owl:Class ;
+    rdfs:label "Sumber Acuan"@id ;
+    rdfs:comment "Rujukan yang dipakai menyusun catatan sebuah museum."@id .
+
+# Restriction cardinality pada Museum
+sdp:Museum
+    rdfs:subClassOf [
+        a owl:Restriction ;
+        owl:onProperty sdp:locatedInProvince ;
+        owl:cardinality "1"^^xsd:nonNegativeInteger
+    ] ;
+    rdfs:subClassOf [
+        a owl:Restriction ;
+        owl:onProperty sdp:chapter ;
+        owl:cardinality "1"^^xsd:nonNegativeInteger
+    ] ;
+    rdfs:subClassOf [
+        a owl:Restriction ;
+        owl:onProperty sdp:hasTheme ;
+        owl:minCardinality "1"^^xsd:nonNegativeInteger
+    ] ;
+    rdfs:subClassOf [
+        a owl:Restriction ;
+        owl:onProperty sdp:locatedInCity ;
+        owl:maxCardinality "1"^^xsd:nonNegativeInteger
+    ] .
+
+# ------------------------------------------------------- Object property
+
+sdp:locatedInProvince a owl:ObjectProperty ;
+    rdfs:label "berlokasi di provinsi"@id ;
+    rdfs:domain sdp:Museum ;
+    rdfs:range sdp:Province .
+
+sdp:locatedInCity a owl:ObjectProperty ;
+    rdfs:label "berlokasi di kota"@id ;
+    rdfs:domain sdp:Museum ;
+    rdfs:range sdp:City .
+
+sdp:partOfProvince a owl:ObjectProperty ;
+    rdfs:label "bagian dari provinsi"@id ;
+    rdfs:domain sdp:City ;
+    rdfs:range sdp:Province .
+
+sdp:hasTheme a owl:ObjectProperty ;
+    rdfs:label "memiliki tema"@id ;
+    rdfs:domain sdp:Museum ;
+    rdfs:range sdp:Theme .
+
+sdp:hasEra a owl:ObjectProperty ;
+    rdfs:label "memiliki era"@id ;
+    rdfs:domain sdp:Museum ;
+    rdfs:range sdp:Era .
+
+sdp:chapter a owl:ObjectProperty ;
+    rdfs:label "berada di bab"@id ;
+    rdfs:domain sdp:Museum ;
+    rdfs:range sdp:Chapter .
+
+# ----------------------------------------------------- Datatype property
+
+sdp:establishedYear a owl:DatatypeProperty ;
+    rdfs:label "tahun berdiri"@id ;
+    rdfs:domain sdp:Museum ;
+    rdfs:range xsd:gYear .
+
+sdp:description a owl:DatatypeProperty ;
+    rdfs:label "deskripsi"@id ;
+    rdfs:domain sdp:Museum ;
+    rdfs:range xsd:string .
+
+sdp:imageUrl a owl:DatatypeProperty ;
+    rdfs:label "tautan gambar"@id ;
+    rdfs:range xsd:anyURI .
+
+sdp:officialUrl a owl:DatatypeProperty ;
+    rdfs:label "situs resmi"@id ;
+    rdfs:domain sdp:Museum ;
+    rdfs:range xsd:anyURI .
+
+sdp:address a owl:DatatypeProperty ;
+    rdfs:label "alamat"@id ;
+    rdfs:domain sdp:Museum ;
+    rdfs:range xsd:string .
+
+sdp:latitude a owl:DatatypeProperty ;
+    rdfs:label "lintang"@id ;
+    rdfs:domain sdp:Museum ;
+    rdfs:range xsd:decimal .
+
+sdp:longitude a owl:DatatypeProperty ;
+    rdfs:label "bujur"@id ;
+    rdfs:domain sdp:Museum ;
+    rdfs:range xsd:decimal .
+
+sdp:admissionNote a owl:DatatypeProperty ;
+    rdfs:label "catatan kunjungan"@id ;
+    rdfs:domain sdp:Museum ;
+    rdfs:range xsd:string .
+
+sdp:verificationStatus a owl:DatatypeProperty ;
+    rdfs:label "status verifikasi data"@id ;
+    rdfs:domain sdp:Museum ;
+    rdfs:range xsd:string .
+
+sdp:chapterIndex a owl:DatatypeProperty ;
+    rdfs:label "urutan bab"@id ;
+    rdfs:domain sdp:Chapter ;
+    rdfs:range xsd:integer .
+
+sdp:chapterTitle a owl:DatatypeProperty ;
+    rdfs:label "judul bab"@id ;
+    rdfs:domain sdp:Chapter ;
+    rdfs:range xsd:string .
+
+# ------------------------------------------------ Object property baru
+
+sdp:hasImage a owl:ObjectProperty ;
+    rdfs:label "memiliki foto"@id ;
+    owl:inverseOf sdp:imageOfMuseum .
+
+sdp:imageOfMuseum a owl:ObjectProperty ;
+    rdfs:label "foto milik museum"@id ;
+    owl:inverseOf sdp:hasImage .
+
+sdp:hasExhibit a owl:ObjectProperty ;
+    rdfs:label "memiliki isi pameran"@id ;
+    owl:inverseOf sdp:exhibitOfMuseum .
+
+# Pasangan invers di bawah ini dideklarasikan supaya setiap IRI yang muncul
+# sebagai objek owl:inverseOf benar-benar ada di ontologi. Mengikuti README,
+# properti ber-inverse TIDAK menyimpan rdfs:domain/rdfs:range eksplisit agar
+# graf tetap konsisten di bawah OWL 2 RL — lihat pola yang sudah dipakai
+# pasangan hasImage/imageOfMuseum di atas.
+sdp:exhibitOfMuseum a owl:ObjectProperty ;
+    rdfs:label "pameran milik museum"@id ;
+    owl:inverseOf sdp:hasExhibit .
+
+sdp:hasSource a owl:ObjectProperty ;
+    rdfs:label "memiliki sumber acuan"@id ;
+    owl:inverseOf sdp:sourceOfMuseum .
+
+sdp:sourceOfMuseum a owl:ObjectProperty ;
+    rdfs:label "sumber acuan milik museum"@id ;
+    owl:inverseOf sdp:hasSource .
+
+sdp:hasCollection a owl:ObjectProperty ;
+    rdfs:label "memiliki koleksi"@id ;
+    owl:inverseOf sdp:collectionOfMuseum .
+
+sdp:collectionOfMuseum a owl:ObjectProperty ;
+    rdfs:label "koleksi milik museum"@id ;
+    owl:inverseOf sdp:hasCollection .
+
+sdp:hasFacility a owl:ObjectProperty ;
+    rdfs:label "memiliki fasilitas"@id ;
+    owl:inverseOf sdp:facilityOfMuseum .
+
+sdp:facilityOfMuseum a owl:ObjectProperty ;
+    rdfs:label "fasilitas milik museum"@id ;
+    owl:inverseOf sdp:hasFacility .
+
+sdp:hasFounder a owl:ObjectProperty ;
+    rdfs:label "memiliki pendiri"@id ;
+    owl:inverseOf sdp:founderOfMuseum .
+
+sdp:founderOfMuseum a owl:ObjectProperty ;
+    rdfs:label "pendiri museum"@id ;
+    owl:inverseOf sdp:hasFounder .
+
+sdp:hasCurator a owl:ObjectProperty ;
+    rdfs:label "memiliki kurator"@id ;
+    rdfs:domain sdp:Museum ;
+    rdfs:range sdp:Person .
+
+sdp:namedAfter a owl:ObjectProperty ;
+    rdfs:label "dinamai menurut"@id ;
+    owl:inverseOf sdp:isNamesakeOfMuseum .
+
+sdp:isNamesakeOfMuseum a owl:ObjectProperty ;
+    rdfs:label "menjadi asal nama museum"@id ;
+    owl:inverseOf sdp:namedAfter .
+
+sdp:heritageStatusOf a owl:ObjectProperty ;
+    rdfs:label "status cagar budaya"@id ;
+    owl:inverseOf sdp:isHeritageStatusOf ;
+    a owl:FunctionalProperty .
+
+sdp:isHeritageStatusOf a owl:ObjectProperty ;
+    rdfs:label "status cagar budaya milik"@id ;
+    owl:inverseOf sdp:heritageStatusOf .
+
+sdp:relatedMuseum a owl:ObjectProperty , owl:SymmetricProperty ;
+    rdfs:label "museum terkait"@id ;
+    rdfs:domain sdp:Museum ;
+    rdfs:range sdp:Museum .
+
+# ---------------------------------------------- Datatype property baru
+
+sdp:collectionSize a owl:DatatypeProperty ;
+    rdfs:label "ukuran koleksi"@id ;
+    rdfs:domain sdp:Museum ;
+    rdfs:range xsd:integer .
+
+sdp:governingBody a owl:DatatypeProperty ;
+    rdfs:label "badan pengelola"@id ;
+    rdfs:domain sdp:Museum ;
+    rdfs:range xsd:string .
+
+sdp:openingHours a owl:DatatypeProperty ;
+    rdfs:label "jam buka"@id ;
+    rdfs:domain sdp:Museum ;
+    rdfs:range xsd:string .
+
+sdp:collectionCategory a owl:DatatypeProperty ;
+    rdfs:label "kategori koleksi"@id ;
+    rdfs:domain sdp:Collection ;
+    rdfs:range xsd:string .
+
+sdp:facilityName a owl:DatatypeProperty ;
+    rdfs:label "nama fasilitas"@id ;
+    rdfs:domain sdp:Facility ;
+    rdfs:range xsd:string .
+
+sdp:personName a owl:DatatypeProperty ;
+    rdfs:label "nama tokoh"@id ;
+    rdfs:domain sdp:Person ;
+    rdfs:range xsd:string .
+
+# `sdp:name` adalah label entitas yang dipakai generator Python untuk semua
+# kelas (museum, provinsi, kota, tema, era, bab, koleksi, fasilitas, pameran,
+# foto, sumber). `rdfs:label` tetap dipakai generator RDF/XML, dan kueri
+# membaca keduanya lewat pola `NAMA` di semweb/sparql.py. Tanpa domain/range
+# yang longgar, satu properti ini akan tampak melanggar untuk kelas mana pun
+# yang bukan Museum.
+sdp:name a owl:DatatypeProperty ;
+    rdfs:label "nama entitas"@id ;
+    rdfs:comment "Label manusiawi sebuah entitas; dipakai semua kelas."@id ;
+    rdfs:range xsd:string .
+
+sdp:history a owl:DatatypeProperty ;
+    rdfs:label "sejarah museum"@id ;
+    rdfs:comment "Catatan sejarah museum dalam bentuk paragraf."@id ;
+    rdfs:domain sdp:Museum ;
+    rdfs:range xsd:string .
+
+sdp:sourceIndex a owl:DatatypeProperty ;
+    rdfs:label "urutan sumber acuan"@id ;
+    rdfs:domain sdp:Source ;
+    rdfs:range xsd:integer .
+
+sdp:sourceLabel a owl:DatatypeProperty ;
+    rdfs:label "label sumber acuan"@id ;
+    rdfs:domain sdp:Source ;
+    rdfs:range xsd:string .
+
+sdp:sourceUrl a owl:DatatypeProperty ;
+    rdfs:label "tautan sumber acuan"@id ;
+    rdfs:domain sdp:Source ;
+    rdfs:range xsd:anyURI .
+
+sdp:heritageLabel a owl:DatatypeProperty ;
+    rdfs:label "label status cagar budaya"@id ;
+    rdfs:domain sdp:HeritageStatus ;
+    rdfs:range xsd:string .
+
+# ------------------------------------- Properti isi pameran dan foto galeri
+
+sdp:exhibitIndex a owl:DatatypeProperty ;
+    rdfs:label "urutan isi pameran"@id ;
+    rdfs:domain sdp:Exhibit ;
+    rdfs:range xsd:integer .
+
+sdp:exhibitTitle a owl:DatatypeProperty ;
+    rdfs:label "judul isi pameran"@id ;
+    rdfs:domain sdp:Exhibit ;
+    rdfs:range xsd:string .
+
+sdp:exhibitDescription a owl:DatatypeProperty ;
+    rdfs:label "penjelasan isi pameran"@id ;
+    rdfs:domain sdp:Exhibit ;
+    rdfs:range xsd:string .
+
+sdp:exhibitPeriod a owl:DatatypeProperty ;
+    rdfs:label "masa atau tarikh benda"@id ;
+    rdfs:domain sdp:Exhibit ;
+    rdfs:range xsd:string .
+
+sdp:exhibitOrigin a owl:DatatypeProperty ;
+    rdfs:label "asal benda"@id ;
+    rdfs:domain sdp:Exhibit ;
+    rdfs:range xsd:string .
+
+sdp:exhibitMaterial a owl:DatatypeProperty ;
+    rdfs:label "bahan benda"@id ;
+    rdfs:domain sdp:Exhibit ;
+    rdfs:range xsd:string .
+
+sdp:exhibitHighlight a owl:DatatypeProperty ;
+    rdfs:label "benda andalan"@id ;
+    rdfs:domain sdp:Exhibit ;
+    rdfs:range xsd:boolean .
+
+sdp:imageIndex a owl:DatatypeProperty ;
+    rdfs:label "urutan foto"@id ;
+    rdfs:domain sdp:Image ;
+    rdfs:range xsd:integer .
+
+sdp:imageTitle a owl:DatatypeProperty ;
+    rdfs:label "judul foto"@id ;
+    rdfs:domain sdp:Image ;
+    rdfs:range xsd:string .
+
+sdp:imageBackground a owl:DatatypeProperty ;
+    rdfs:label "latar belakang foto"@id ;
+    rdfs:domain sdp:Image ;
+    rdfs:range xsd:string .
+
+sdp:imagePeriod a owl:DatatypeProperty ;
+    rdfs:label "masa atau tarikh foto"@id ;
+    rdfs:domain sdp:Image ;
+    rdfs:range xsd:string .
+
+sdp:ImageDetail a owl:Class ;
+    rdfs:label "Poin Pengamatan Foto"@id ;
+    rdfs:comment "Satu butir pengamatan pada foto; beberapa butir membentuk daftar berurut."@id .
+
+sdp:imageDetail a owl:ObjectProperty ;
+    rdfs:label "memiliki poin pengamatan"@id ;
+    rdfs:domain sdp:Image ;
+    rdfs:range sdp:ImageDetail .
+
+sdp:detailIndex a owl:DatatypeProperty ;
+    rdfs:label "urutan poin pengamatan foto"@id ;
+    rdfs:comment "Menjamin urutan poin tampil sama seperti saat ditulis."@id ;
+    rdfs:domain sdp:ImageDetail ;
+    rdfs:range xsd:integer .
+
+sdp:detailText a owl:DatatypeProperty ;
+    rdfs:label "teks poin pengamatan foto"@id ;
+    rdfs:domain sdp:ImageDetail ;
+    rdfs:range xsd:string .
+
+sdp:imageAlt a owl:DatatypeProperty ;
+    rdfs:label "teks alternatif foto"@id ;
+    rdfs:domain sdp:Image ;
+    rdfs:range xsd:string .
+
+sdp:imageCaption a owl:DatatypeProperty ;
+    rdfs:label "keterangan foto"@id ;
+    rdfs:domain sdp:Image ;
+    rdfs:range xsd:string .
+
+sdp:imageCredit a owl:DatatypeProperty ;
+    rdfs:label "kredit fotografer"@id ;
+    rdfs:domain sdp:Image ;
+    rdfs:range xsd:string .
+
+sdp:imageLicense a owl:DatatypeProperty ;
+    rdfs:label "lisensi foto"@id ;
+    rdfs:domain sdp:Image ;
+    rdfs:range xsd:string .
+
+sdp:imageLicenseUrl a owl:DatatypeProperty ;
+    rdfs:label "tautan lisensi"@id ;
+    rdfs:domain sdp:Image ;
+    rdfs:range xsd:anyURI .
+
+sdp:imageSource a owl:DatatypeProperty ;
+    rdfs:label "tautan sumber foto"@id ;
+    rdfs:domain sdp:Image ;
+    rdfs:range xsd:anyURI .
