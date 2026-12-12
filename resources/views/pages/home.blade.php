@@ -24,6 +24,10 @@
                     gerbang Selat Sunda.
                 </p>
 
+                {{-- Kotak pencarian: form GET biasa. Yang mencocokkan kata adalah
+                     SearchFilter, dipanggil CatalogQueries di halaman katalog. --}}
+                @include('partials.search-box')
+
                 <div class="hero-actions">
                     <a class="btn" href="/katalog">Jelajahi katalog</a>
                     <a class="btn btn-ghost" href="/peta">Lihat peta</a>

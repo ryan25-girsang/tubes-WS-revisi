@@ -3,8 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Semantic\Queries\ChapterQueries;
+use App\Services\FusekiException;
 use Illuminate\Contracts\View\View;
-use RuntimeException;
 
 class HomeController extends Controller
 {
@@ -19,7 +19,7 @@ class HomeController extends Controller
             $hero = $this->chapters->heroImages();
             $featured = $this->chapters->featured();
             $totals = $this->chapters->totals();
-        } catch (RuntimeException) {
+        } catch (FusekiException) {
             $counts = null;
             $hero = [];
             $featured = [];
