@@ -739,7 +739,7 @@ final class MuseumGraphBuilder
      *
      * @return array<int|string, mixed>
      */
-    private static function bacaJson(string $path): array
+    public static function bacaJson(string $path): array
     {
         if (! is_file($path)) {
             throw new RuntimeException("Berkas tidak ditemukan: {$path}");
