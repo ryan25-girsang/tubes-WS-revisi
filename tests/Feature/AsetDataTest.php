@@ -38,6 +38,15 @@ class AsetDataTest extends TestCase
         );
     }
 
+    public function test_domain_museum_pada_description_tetap_utuh(): void
+    {
+        $ttl = file_get_contents(config('museum.paths.ontology'));
+        $this->assertMatchesRegularExpression(
+            '/sdp:description a owl:DatatypeProperty ;\s*rdfs:label "deskripsi"@id ;\s*rdfs:domain sdp:Museum ;\s*rdfs:range xsd:string \./',
+            $ttl
+        );
+    }
+
     public function test_setiap_foto_yang_dirujuk_ada_di_disk(): void
     {
         $records = json_decode(file_get_contents(config('museum.paths.museums')), true);
@@ -75,6 +84,64 @@ class AsetDataTest extends TestCase
             foreach ($r['types'] ?? [] as $tipe) {
                 $this->assertContains($tipe, $vocab['museumTypes'], "Tipe asing: {$tipe}");
             }
+            $this->assertContains(
+                $r['verificationStatus'],
+                $vocab['verificationStatuses'],
+                "Status verifikasi asing: {$r['verificationStatus']}"
+            );
         }
+
+        // Label harus lengkap untuk setiap nilai dan nilainya persis seperti di src/lib/types.ts proyek lama.
+        $labelWajib = [
+            'themeLabels' => [
+                'themes' => [
+                    'perjuangan' => 'Perjuangan',
+                    'arkeologi' => 'Arkeologi',
+                    'etnografi' => 'Etnografi',
+                    'seni-budaya' => 'Seni & Budaya',
+                    'sains-teknologi' => 'Sains & Teknologi',
+                    'sejarah-alam' => 'Sejarah Alam',
+                ],
+            ],
+            'eraLabels' => [
+                'eras' => [
+                    'pra-kolonial' => 'Pra-kolonial',
+                    'kolonial' => 'Kolonial',
+                    'kemerdekaan' => 'Kemerdekaan',
+                    'modern' => 'Modern',
+                ],
+            ],
+            'museumTypeLabels' => [
+                'museumTypes' => [
+                    'StateMuseum' => 'Museum Negeri',
+                    'SiteMuseum' => 'Museum Situs',
+                    'PrivateMuseum' => 'Museum Swasta',
+                ],
+            ],
+        ];
+
+        foreach ($labelWajib as $kunciLabel => $pasangan) {
+            $kunciNilai = array_key_first($pasangan);
+            $harapan = $pasangan[$kunciNilai];
+            $labels = $vocab[$kunciLabel];
+
+            $this->assertSame(
+                array_keys($harapan),
+                array_keys($labels),
+                "Kunci {$kunciLabel} tidak lengkap atau berlebih"
+            );
+
+            foreach ($harapan as $nilai => $label) {
+                $this->assertContains($nilai, $vocab[$kunciNilai], "Nilai {$nilai} hilang dari {$kunciNilai}");
+                $this->assertNotEmpty($labels[$nilai] ?? '', "Label {$kunciLabel}.{$nilai} kosong");
+                $this->assertSame($label, $labels[$nilai], "Label {$kunciLabel}.{$nilai} tidak sesuai");
+            }
+        }
+
+        $this->assertSame(
+            ['terverifikasi', 'perlu-verifikasi'],
+            $vocab['verificationStatuses'],
+            'Daftar verificationStatuses tidak sesuai'
+        );
     }
 }
