@@ -1667,3 +1667,17 @@ mark {
     box-shadow: var(--shadow);
 }
 
+.cari-alasan {
+    margin: 0.35rem 0 0;
+    font-size: 0.75rem;
+    color: var(--ink-soft);
+}
+
+.cari-alasan strong {
+    color: var(--accent);
+}
+
+.cari-alasan-pisah {
+    margin: 0 0.35rem;
+}
+

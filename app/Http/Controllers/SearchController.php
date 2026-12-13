@@ -29,6 +29,7 @@ class SearchController extends Controller
         $museum = null;
         $pilihan = ['provinsi' => [], 'tema' => [], 'era' => []];
         $saran = [];
+        $alasan = [];
         $offline = false;
 
         try {
@@ -43,6 +44,14 @@ class SearchController extends Controller
                 $pilihan = ['provinsi' => [], 'tema' => [], 'era' => []];
                 $saran = [];
             }
+
+            // Alasan cocok juga pelengkap. Bila query ini gagal, kartu hasil tetap
+            // tampil tanpa keterangan "cocok pada ...".
+            try {
+                $alasan = $this->queries->petunjukCocok($museum, $q);
+            } catch (FusekiException) {
+                $alasan = [];
+            }
         } catch (FusekiException) {
             $offline = true;
         }
@@ -54,6 +63,7 @@ class SearchController extends Controller
             'filter' => $filter,
             'pilihan' => $pilihan,
             'saran' => $saran,
+            'alasan' => $alasan,
             'definitions' => ChapterQueries::DEFINITIONS,
             'roman' => ChapterQueries::ROMAN,
         ]);

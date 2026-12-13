@@ -22,31 +22,39 @@ class SearchPageTest extends TestCase
     /**
      * @param  array<int, array<string, string|null>>  $baris
      * @param  array<int, array{0: string, 1: string}>  $saran
+     * @param  array<int, array{museum: string, jenis: string, teks: string}>  $alasan
      */
-    private function fuseki(array $baris, array $saran = []): void
+    private function fuseki(array $baris, array $saran = [], array $alasan = []): void
     {
-        $jawab = function (array $rows, array $vars): array {
-            return [
-                'head' => ['vars' => $vars],
-                'results' => ['bindings' => array_map(
-                    fn (array $r): array => array_map(
-                        fn ($v): array => ['type' => 'literal', 'value' => (string) $v],
-                        $r,
-                    ),
-                    $rows,
-                )],
-            ];
-        };
-
         Http::preventStrayRequests();
         Http::fakeSequence('fuseki.test/*')
-            ->push($jawab($baris, ['museum', 'nama', 'kota', 'provinsi', 'tema', 'era', 'tahun', 'foto', 'verifikasi']))
-            ->push($jawab([], ['jenis', 'nilai']))
-            ->push($jawab(
+            ->push($this->jawabBindings($baris, ['museum', 'nama', 'kota', 'provinsi', 'tema', 'era', 'tahun', 'foto', 'verifikasi']))
+            ->push($this->jawabBindings([], ['jenis', 'nilai']))
+            ->push($this->jawabBindings(
                 array_map(fn (array $s): array => ['nilai' => $s[1]], $saran),
                 ['nilai'],
             ))
+            ->push($this->jawabBindings($alasan, ['museum', 'jenis', 'teks']))
             ->whenEmpty(Http::response(['head' => ['vars' => []], 'results' => ['bindings' => []]]));
+    }
+
+    /**
+     * @param  array<int, array<string, string|null>>  $rows
+     * @param  array<int, string>  $vars
+     * @return array{head: array{vars: array<int, string>}, results: array{bindings: array<int, array<string, array{type: string, value: string}>>}}
+     */
+    private function jawabBindings(array $rows, array $vars): array
+    {
+        return [
+            'head' => ['vars' => $vars],
+            'results' => ['bindings' => array_map(
+                fn (array $r): array => array_map(
+                    fn ($v): array => ['type' => 'literal', 'value' => (string) $v],
+                    $r,
+                ),
+                $rows,
+            )],
+        ];
     }
 
     /**
@@ -158,5 +166,46 @@ class SearchPageTest extends TestCase
         $this->get('/cari')
             ->assertOk()
             ->assertSee('href="/cari"', false);
+    }
+
+    public function test_alasan_cocok_ditampilkan_pada_kartu(): void
+    {
+        $this->fuseki($this->satuMuseum(), [], [
+            ['museum' => 'https://museumsumatera.id/resource/museum/museum-negeri-aceh',
+                'jenis' => 'benda pameran', 'teks' => 'Lonceng Cakra Donya'],
+        ]);
+
+        $this->get('/cari?q=lonceng')
+            ->assertOk()
+            ->assertSee('cocok pada')
+            ->assertSee('benda pameran')
+            ->assertSeeText('Lonceng Cakra Donya');
+    }
+
+    public function test_alasan_kata_kunci_disorot(): void
+    {
+        $this->fuseki($this->satuMuseum(), [], [
+            ['museum' => 'https://museumsumatera.id/resource/museum/museum-negeri-aceh',
+                'jenis' => 'benda pameran', 'teks' => 'Lonceng Cakra Donya'],
+        ]);
+
+        $this->get('/cari?q=lonceng')
+            ->assertOk()
+            ->assertSee('<mark>Lonceng</mark>', false);
+    }
+
+    public function test_fuseki_mati_saat_alasan_tidak_menjatuhkan_halaman(): void
+    {
+        Http::preventStrayRequests();
+        Http::fakeSequence('fuseki.test/*')
+            ->push($this->jawabBindings($this->satuMuseum(), ['museum', 'nama', 'kota', 'provinsi', 'tema', 'era', 'tahun', 'foto', 'verifikasi']))
+            ->push($this->jawabBindings([], ['jenis', 'nilai']))
+            ->push($this->jawabBindings([], ['nilai']))
+            ->pushFailedConnection('mati');
+
+        $this->get('/cari?q=aceh')
+            ->assertOk()
+            ->assertSee('Museum Negeri Aceh')
+            ->assertDontSee('FusekiException');
     }
 }

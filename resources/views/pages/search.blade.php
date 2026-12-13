@@ -19,8 +19,10 @@
             <p class="catalog-eyebrow">Cari</p>
             <h1>Ketik apa saja yang kamu ingat</h1>
             <p class="catalog-lede">
-                Pencarian mencocokkan nama museum, kota, provinsi, tema, era, dan isi
-                deskripsi. Salah ketik ringan seperti &ldquo;ach&rdquo; untuk Aceh tetap
+                Pencarian mencocokkan nama, kota, provinsi, tema, era, deskripsi,
+                alamat, dan sejarah museum &mdash; juga judul, bahan, dan asal benda
+                pameran, kategori koleksi, fasilitas, keterangan foto, serta bab.
+                Salah ketik ringan seperti &ldquo;ach&rdquo; untuk Aceh tetap
                 ditemukan.
             </p>
 
@@ -165,6 +167,18 @@
                                 <span>Berdiri {{ $m['tahun'] }}</span>
                             @endif
                         </p>
+
+                        @if (! empty($alasan[$m['slug']]))
+                            <p class="cari-alasan">
+                                @foreach ($alasan[$m['slug']] as $i => $a)
+                                    @if ($i > 0)
+                                        <span class="cari-alasan-pisah">&middot;</span>
+                                    @endif
+                                    cocok pada <strong>{{ $a['jenis'] }}</strong>:
+                                    {!! SearchController::sorot($a['teks'], $q) !!}
+                                @endforeach
+                            </p>
+                        @endif
                     </div>
                 </a>
             @endforeach
