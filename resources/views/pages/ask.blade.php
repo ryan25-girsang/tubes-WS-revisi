@@ -91,14 +91,6 @@
                     </ul>
                 </section>
             @endif
-
-            @if ($hasil['query'] !== '')
-                @include('partials.query-panel', [
-                    'query' => $hasil['query'],
-                    'catatan' => 'Guard: '.($hasil['lolos'] ? 'lolos' : 'ditolak ('.$hasil['pesan'].')')
-                        .($hasil['polaLabel'] ? ' · Pola: '.$hasil['polaLabel'] : ''),
-                ])
-            @endif
         </div>
     @endif
 

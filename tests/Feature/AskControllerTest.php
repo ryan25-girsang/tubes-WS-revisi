@@ -55,7 +55,6 @@ class AskControllerTest extends TestCase
         $response->assertOk();
         $response->assertSee('Ditemukan 1 museum di provinsi Aceh: Museum Negeri Aceh.', false);
         $response->assertSee(Nl2Sparql::RES.'museum/museum-negeri-aceh', false);
-        $response->assertSee('Guard: lolos', false);
     }
 
     #[Test]
