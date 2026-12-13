@@ -68,6 +68,10 @@ SPARQL;
     /**
      * Bukti penalaran: `museum-negeri-aceh` hanya ditulis sebagai
      * `sdp:StateMuseum` di data, jadi `a sdp:Museum` adalah hasil reasoner.
+     *
+     * Subjek ditulis sebagai IRI penuh, bukan `res:museum-negeri-aceh`: Fuseki
+     * 6.3.0 mengembalikan nol baris untuk prefixed name yang memuat garis miring
+     * di nama lokalnya, dan ASK-nya akan menjawab `false` padahal triple-nya ada.
      */
     public function askProof(): bool
     {
@@ -78,9 +82,8 @@ SPARQL;
     {
         return <<<'SPARQL'
 PREFIX sdp: <https://museumsumatera.id/ontology#>
-PREFIX res: <https://museumsumatera.id/resource/>
 
-ASK { res:museum-negeri-aceh a sdp:Museum }
+ASK { <https://museumsumatera.id/resource/museum/museum-negeri-aceh> a sdp:Museum }
 SPARQL;
     }
 

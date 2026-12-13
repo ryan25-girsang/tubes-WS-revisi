@@ -296,7 +296,7 @@ class MuseumGraphBuilderTest extends TestCase
         $pertama = $b->build();
         $kedua = $b->build();
 
-        $this->assertSame(4362, $pertama->countTriples());
+        $this->assertSame(4713, $pertama->countTriples());
         $this->assertSame($pertama->countTriples(), $kedua->countTriples());
         $this->assertSame($pertama->toRdfPhp(), $kedua->toRdfPhp());
         $this->assertSame($pertama->serialise('turtle'), $kedua->serialise('turtle'));
@@ -355,5 +355,79 @@ class MuseumGraphBuilderTest extends TestCase
             ['slug' => 'museum-a', 'name' => 'Museum A'],
             'bukan-array',
         ], $vocab);
+    }
+
+    /**
+     * Generator lama hanya menulis `sdp:name`, sehingga seluruh lapisan query yang
+     * memakai `rdfs:label` (ChapterQueries, MuseumQueries, SearchFilter) mendapat
+     * nol baris. Test ini mengunci dua-duanya: nama entitas harus terbaca lewat
+     * `rdfs:label` **dan** `sdp:name`.
+     */
+    public function test_nama_entitas_terbaca_lewat_rdfs_label_dan_sdp_name(): void
+    {
+        $g = $this->satuMuseum(['themes' => ['etnografi'], 'era' => 'kolonial'])->build();
+
+        $m = 'https://museumsumatera.id/resource/museum/museum-uji';
+        $this->assertSame('Museum Uji', (string) $g->get($m, '<http://www.w3.org/2000/01/rdf-schema#label>'));
+        $this->assertSame('Museum Uji', (string) $g->get($m, '<https://museumsumatera.id/ontology#name>'));
+
+        $label = fn (string $iri): string => (string) $g->get($iri, '<http://www.w3.org/2000/01/rdf-schema#label>');
+
+        $this->assertSame('Aceh', $label('https://museumsumatera.id/resource/province/aceh'));
+        $this->assertSame('Banda Aceh', $label('https://museumsumatera.id/resource/city/banda-aceh'));
+        $this->assertSame('Etnografi', $label('https://museumsumatera.id/resource/theme/etnografi'));
+        $this->assertSame('Kolonial', $label('https://museumsumatera.id/resource/era/kolonial'));
+        $this->assertSame(
+            'Dari Pelabuhan ke Pedalaman',
+            $label('https://museumsumatera.id/resource/chapter/1'),
+        );
+    }
+
+    /**
+     * Setiap museum di data asli harus punya `rdfs:label`. Bila satu saja hilang,
+     * museum itu lenyap dari beranda, katalog, dan pencarian tanpa galat apa pun.
+     */
+    public function test_semua_museum_data_asli_punya_rdfs_label(): void
+    {
+        $g = $this->builder()->build();
+
+        // `toRdfPhp()` memakai IRI tanpa kurung siku, sedangkan `get()`/`all()`
+        // menerima bentuk ber-kurung. Dua bentuk itu sengaja dipisah di sini.
+        $labelPhp = 'http://www.w3.org/2000/01/rdf-schema#label';
+        $typePhp = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type';
+        $label = '<'.$labelPhp.'>';
+        $museumClass = 'https://museumsumatera.id/ontology#Museum';
+
+        // Museum ditulis dengan tipe spesifik (StateMuseum/SiteMuseum/PrivateMuseum),
+        // jadi yang dicari adalah subjek berlabel yang bertipe salah satu subkelas
+        // itu — bukan `a sdp:Museum`, yang baru muncul setelah reasoner jalan.
+        $museum = [];
+        foreach ($g->toRdfPhp() as $subjek => $predikat) {
+            if (! isset($predikat[$labelPhp])) {
+                continue;
+            }
+
+            foreach ($predikat[$typePhp] ?? [] as $tipe) {
+                $nilai = (string) ($tipe['value'] ?? '');
+
+                if (str_starts_with($nilai, 'https://museumsumatera.id/ontology#')
+                    && str_ends_with($nilai, 'Museum')
+                    && $nilai !== $museumClass) {
+                    $museum[] = $subjek;
+                    break;
+                }
+            }
+        }
+
+        $this->assertCount(28, $museum);
+
+        $tanpaLabel = [];
+        foreach ($museum as $iri) {
+            if ($g->get($iri, $label) === null) {
+                $tanpaLabel[] = $iri;
+            }
+        }
+
+        $this->assertSame([], $tanpaLabel, 'Museum tanpa rdfs:label akan hilang dari semua halaman.');
     }
 }

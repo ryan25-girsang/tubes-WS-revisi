@@ -90,7 +90,7 @@ pernah muncul sebagai hasil inferensi.
    php artisan museum:rdf
    ```
 
-   Perintah itu menulis `data/museum-sumatera.ttl` (4362 triple) dan mencetak
+   Perintah itu menulis `data/museum-sumatera.ttl` (4713 triple) dan mencetak
    rekap jumlahnya. Berkas ini **tidak di-commit** — ia ada di `.gitignore`
    karena sepenuhnya turunan dari `data/museums.json` + `data/vocabularies.json`
    dan header-nya memuat timestamp. Jadi di clone baru, berkas ini **belum ada**
@@ -111,7 +111,7 @@ pernah muncul sebagai hasil inferensi.
 ### Kenapa tidak memakai `curl` manual
 
 Mengunggah dengan `curl.exe ... --data-binary "@data/museum-sumatera.ttl"` hanya
-mengirim **data**, bukan ontologi. Hasilnya dataset berisi 4362 triple data tanpa
+mengirim **data**, bukan ontologi. Hasilnya dataset berisi 4713 triple data tanpa
 deklarasi OWL, dan seluruh inferensi (`subClassOf`, `inverseOf`) mati. Karena itu
 pakai `museum:upload`; kalau memang harus manual, kirim **dua** request berurutan:
 ontologi dulu, lalu data.
@@ -160,7 +160,7 @@ Fuseki **tanpa** `--config` memakai database lain daripada Fuseki **dengan**
 
 Jadi saat pertama kali kamu beralih ke `.\jena\start-fuseki.ps1`, `jena/db` bisa
 masih kosong atau baru berisi aksioma ontologi saja. **Total triple akan jauh
-lebih kecil dari 7625, dan `sdp:Museum` tetap 0** — itu bukan tanda konfigurasi
+lebih kecil dari 7976, dan `sdp:Museum` tetap 0** - itu bukan tanda konfigurasi
 salah, hanya datanya belum diunggah ke database yang baru.
 
 Perbaikannya: jalankan `php artisan museum:upload` sekali. Database lama tidak
@@ -192,13 +192,19 @@ data — data hanya menulis subkelas spesifiknya (`sdp:StateMuseum`,
 `sdp:SiteMuseum`, `sdp:PrivateMuseum`). Tanpa reasoner, query `?s a sdp:Museum`
 mengembalikan **0**.
 
-Angka berikut diukur pada Fuseki 5.1.0 dengan berkas data 4362 triple yang sama:
+Angka berikut diukur pada Fuseki dengan berkas data 4713 triple yang sama:
 
 | Ontologi | `--config` | total triple | `sdp:Museum` | `sdp:StateMuseum` | `sdp:imageOfMuseum` |
 |---|---|---|---|---|---|
-| terpatch | tidak | 4700 | 0 | 18 | 0 |
-| terpatch | ya | 7625 | 28 | 18 | 75 |
-| cacat (domain `sdp:imageUrl` dikembalikan) | ya | 8007 | 103 | 18 | 75 |
+| terpatch | tidak | 5051 | 0 | 18 | 0 |
+| terpatch | ya | 7976 | 28 | 18 | 75 |
+| cacat (domain `sdp:imageUrl` dikembalikan) | ya | 8358 | 103 | 18 | 75 |
+
+> Angka 4713 (dulu 4362) naik karena generator kini menulis `rdfs:label` di
+> samping `sdp:name` untuk setiap entitas bernama. Lihat
+> [Nama entitas: `rdfs:label` dan `sdp:name`](#nama-entitas-rdfslabel-dan-sdpname).
+> Total triple dengan `--config` diukur pada Fuseki 6.3.0; kolom tanpa
+> `--config` adalah 338 + 4713 tanpa inferensi.
 
 Bacaan:
 
@@ -211,8 +217,8 @@ Bacaan:
 
 `sdp:StateMuseum` = **18** di ketiga kondisi, jadi pakai sebagai **kontrol**:
 bila `sdp:StateMuseum` = 18 tetapi `sdp:Museum` = 0, datanya sudah masuk dengan
-benar dan hanya reasoner-nya yang mati. Total triple 4700 juga cocok dengan
-kondisi itu — 338 triple ontologi + 4362 triple data, tanpa tambahan inferensi.
+benar dan hanya reasoner-nya yang mati. Total triple 5051 juga cocok dengan
+kondisi itu — 338 triple ontologi + 4713 triple data, tanpa tambahan inferensi.
 
 Kueri pembuktian:
 
@@ -223,3 +229,51 @@ curl.exe -s -X POST "http://localhost:3030/museum/query" `
 ```
 
 Hasil yang benar: `28`.
+
+## Nama entitas: `rdfs:label` dan `sdp:name`
+
+Generator menulis nama setiap entitas **dua kali**: sebagai `rdfs:label` (properti
+standar RDF) dan sebagai `sdp:name` (nama lama, masih dirujuk ontologi).
+
+```turtle
+<https://museumsumatera.id/resource/museum/museum-negeri-aceh>
+  a sdp:StateMuseum ;
+  sdp:name   "Museum Negeri Aceh"@id ;
+  rdfs:label "Museum Negeri Aceh"@id .
+```
+
+**Kenapa dua-duanya.** Sampai v1.1.0 generator hanya menulis `sdp:name`, padahal
+seluruh lapisan query (`ChapterQueries`, `MuseumQueries`, `SearchFilter`) membaca
+`rdfs:label`. Akibatnya **setiap** halaman kosong tanpa satu pun galat:
+
+| Kueri | Sebelum | Sesudah |
+|---|---|---|
+| `?m a sdp:Museum . ?m rdfs:label ?l` | **0** | 28 |
+| `?m sdp:hasTheme ?t . ?t rdfs:label ?tl` | **0** | 28 |
+| `?m sdp:chapter ?b . ?b rdfs:label ?bl` | **0** | 28 |
+
+Kalau suatu saat query mengembalikan nol baris padahal graf berisi, periksa dulu
+predikat nama yang dipakai. Test `MuseumGraphBuilderTest` mengunci dua-duanya.
+
+Satu pengecualian: label **bab** memakai judulnya ("Dari Pelabuhan ke
+Pedalaman"), sedangkan `sdp:name`-nya tetap "Bab I".
+
+## Jangan tulis prefixed name yang memuat `/`
+
+Fuseki 6.3.0 mengembalikan **nol baris tanpa galat** untuk prefixed name yang
+nama lokalnya mengandung garis miring:
+
+| Bentuk | Hasil |
+|---|---|
+| `res:museum-negeri-aceh` dengan `PREFIX res: <.../resource/>` | **0** ❌ |
+| `<https://museumsumatera.id/resource/museum/museum-negeri-aceh>` | 1 ✅ |
+| `m:museum-negeri-aceh` dengan `PREFIX m: <.../resource/museum/>` | 1 ✅ |
+
+Karena itu `MuseumQueries` dan `CatalogQueries` **selalu** menulis subjek museum
+sebagai IRI penuh lewat helper `iri()`, bukan `res:{slug}`. Prefiks boleh dipakai
+untuk `sdp:` dan `rdfs:` (nama lokalnya tanpa `/`).
+
+Gejalanya menipu: `?s ?p ?o` dengan subjek prefixed mengembalikan 0, tetapi
+`COUNT(*)` mengembalikan 1. Jadi jangan pakai `COUNT` untuk memutuskan bahwa
+prefixed name aman.
+

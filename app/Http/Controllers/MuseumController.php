@@ -11,9 +11,7 @@ use Illuminate\Support\Facades\Http;
 
 class MuseumController extends Controller
 {
-    public function __construct(private MuseumQueries $queries)
-    {
-    }
+    public function __construct(private MuseumQueries $queries) {}
 
     public function show(string $slug): View
     {
@@ -71,7 +69,7 @@ class MuseumController extends Controller
      */
     public function turtle(string $slug): Response
     {
-        $iri = 'https://museumsumatera.id/resource/'.preg_replace('/[^a-z0-9-]/', '', strtolower($slug));
+        $iri = 'https://museumsumatera.id/resource/museum/'.preg_replace('/[^a-z0-9-]/', '', strtolower($slug));
 
         try {
             $response = Http::asForm()

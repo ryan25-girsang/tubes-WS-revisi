@@ -30,6 +30,8 @@ final class MuseumGraphBuilder
 
     public const RDF_TYPE = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type';
 
+    public const RDFS_LABEL = 'http://www.w3.org/2000/01/rdf-schema#label';
+
     private const XSD_GYEAR = 'xsd:gYear';
 
     private const XSD_DECIMAL = 'xsd:decimal';
@@ -186,7 +188,7 @@ final class MuseumGraphBuilder
 
         $this->tulisTipeMuseum($graph, $museum, $record);
 
-        $this->tambahLiteral($graph, $museum, self::SDP.'name', $this->literalTeks($record['name'] ?? null));
+        $this->tambahNama($graph, $museum, $this->literalTeks($record['name'] ?? null));
         $this->tambahLiteral($graph, $museum, self::SDP.'description', $this->literalTeks($record['description'] ?? null));
         $this->tambahLiteral($graph, $museum, self::SDP.'address', $this->literalTeks($record['address'] ?? null));
         $this->tambahLiteral($graph, $museum, self::SDP.'admissionNote', $this->literalTeks($record['admissionNote'] ?? null));
@@ -317,7 +319,7 @@ final class MuseumGraphBuilder
 
         $this->ditulis[$iri] = true;
         $graph->addResource($iri, self::RDF_TYPE, self::SDP.'Province');
-        $graph->addLiteral($iri, self::SDP.'name', Literal::create($nama, 'id'));
+        $this->tambahNama($graph, $iri, Literal::create($nama, 'id'));
 
         return $iri;
     }
@@ -336,7 +338,7 @@ final class MuseumGraphBuilder
 
         $this->ditulis[$iri] = true;
         $graph->addResource($iri, self::RDF_TYPE, self::SDP.'City');
-        $graph->addLiteral($iri, self::SDP.'name', Literal::create($nama, 'id'));
+        $this->tambahNama($graph, $iri, Literal::create($nama, 'id'));
 
         if ($provinsi !== null) {
             $graph->addResource($iri, self::SDP.'partOfProvince', $provinsi);
@@ -361,7 +363,7 @@ final class MuseumGraphBuilder
         $label = $this->teksBersih($this->vocab['themeLabels'][$kunci] ?? null);
 
         $graph->addResource($iri, self::RDF_TYPE, self::SDP.'Theme');
-        $graph->addLiteral($iri, self::SDP.'name', Literal::create($label === '' ? $kunci : $label, 'id'));
+        $this->tambahNama($graph, $iri, Literal::create($label === '' ? $kunci : $label, 'id'));
 
         return $iri;
     }
@@ -382,7 +384,7 @@ final class MuseumGraphBuilder
         $label = $this->teksBersih($this->vocab['eraLabels'][$kunci] ?? null);
 
         $graph->addResource($iri, self::RDF_TYPE, self::SDP.'Era');
-        $graph->addLiteral($iri, self::SDP.'name', Literal::create($label === '' ? $kunci : $label, 'id'));
+        $this->tambahNama($graph, $iri, Literal::create($label === '' ? $kunci : $label, 'id'));
 
         return $iri;
     }
@@ -408,10 +410,17 @@ final class MuseumGraphBuilder
         $judul = $this->literalTeks($bab['title'] ?? null);
         if ($judul !== null) {
             $graph->addLiteral($iri, self::SDP.'chapterTitle', $judul);
+            // Label bab memakai judulnya ("Dari Pelabuhan ke Pedalaman"), bukan
+            // "Bab I": label yang tampil di halaman harus terbaca, sedangkan
+            // nomor bab sudah punya `sdp:chapterIndex` dan `sdp:name` "Bab I".
+            $this->tambahLiteral($graph, $iri, self::RDFS_LABEL, $judul);
         }
 
         $label = $this->literalTeks($bab['label'] ?? null);
         if ($label !== null) {
+            // `sdp:name` sengaja tetap "Bab I" (nama pendek dari kosakata), dan
+            // `rdfs:label` di atas memakai judul bab. Kueri yang memakai salah
+            // satunya tetap mendapat sesuatu yang masuk akal untuk ditampilkan.
             $graph->addLiteral($iri, self::SDP.'name', $label);
         }
 
@@ -434,7 +443,7 @@ final class MuseumGraphBuilder
         $this->ditulis[$iri] = true;
 
         $graph->addResource($iri, self::RDF_TYPE, self::SDP.'Collection');
-        $graph->addLiteral($iri, self::SDP.'name', Literal::create($isi, 'id'));
+        $this->tambahNama($graph, $iri, Literal::create($isi, 'id'));
         $graph->addLiteral($iri, self::SDP.'collectionCategory', Literal::create($isi, 'id'));
 
         return $iri;
@@ -453,7 +462,7 @@ final class MuseumGraphBuilder
         $graph->addLiteral($iri, self::SDP.'exhibitIndex', Literal::create($index + 1, null, self::XSD_INTEGER));
 
         $judul = $this->literalTeks($pameran['title'] ?? null);
-        $this->tambahLiteral($graph, $iri, self::SDP.'name', $judul);
+        $this->tambahNama($graph, $iri, $judul);
         $this->tambahLiteral($graph, $iri, self::SDP.'exhibitTitle', $judul);
         $this->tambahLiteral($graph, $iri, self::SDP.'exhibitDescription', $this->literalTeks($pameran['description'] ?? null));
         $this->tambahLiteral($graph, $iri, self::SDP.'exhibitPeriod', $this->literalTeks($pameran['period'] ?? null));
@@ -475,7 +484,7 @@ final class MuseumGraphBuilder
         $graph->addLiteral($iri, self::SDP.'imageIndex', Literal::create($index + 1, null, self::XSD_INTEGER));
 
         $judul = $this->literalTeks($foto['title'] ?? null) ?? $this->literalTeks($foto['caption'] ?? null) ?? $this->literalTeks($foto['alt'] ?? null);
-        $this->tambahLiteral($graph, $iri, self::SDP.'name', $judul);
+        $this->tambahNama($graph, $iri, $judul);
         $this->tambahLiteral($graph, $iri, self::SDP.'imageTitle', $this->literalTeks($foto['title'] ?? null));
         $this->tambahLiteral($graph, $iri, self::SDP.'imageAlt', $this->literalTeks($foto['alt'] ?? null));
         $this->tambahLiteral($graph, $iri, self::SDP.'imageCaption', $this->literalTeks($foto['caption'] ?? null));
@@ -517,7 +526,7 @@ final class MuseumGraphBuilder
         $graph->addResource($iri, self::RDF_TYPE, self::SDP.'Source');
         $graph->addResource($museum, self::SDP.'hasSource', $iri);
         $graph->addLiteral($iri, self::SDP.'sourceIndex', Literal::create($index + 1, null, self::XSD_INTEGER));
-        $this->tambahLiteral($graph, $iri, self::SDP.'name', $label);
+        $this->tambahNama($graph, $iri, $label);
         $this->tambahLiteral($graph, $iri, self::SDP.'sourceLabel', $label);
         $this->tambahLiteral($graph, $iri, self::SDP.'sourceUrl', $this->literalBertipe($sumber['url'] ?? null, self::XSD_ANYURI));
     }
@@ -533,7 +542,7 @@ final class MuseumGraphBuilder
 
         $graph->addResource($iri, self::RDF_TYPE, self::SDP.'Facility');
         $graph->addResource($museum, self::SDP.'hasFacility', $iri);
-        $graph->addLiteral($iri, self::SDP.'name', $nama);
+        $this->tambahNama($graph, $iri, $nama);
         $graph->addLiteral($iri, self::SDP.'facilityName', $nama);
     }
 
@@ -551,7 +560,7 @@ final class MuseumGraphBuilder
 
         $graph->addResource($iri, self::RDF_TYPE, self::SDP.'Founder');
         $graph->addResource($museum, self::SDP.'hasFounder', $iri);
-        $graph->addLiteral($iri, self::SDP.'name', $nama);
+        $this->tambahNama($graph, $iri, $nama);
         $graph->addLiteral($iri, self::SDP.'personName', $nama);
     }
 
@@ -568,7 +577,7 @@ final class MuseumGraphBuilder
         $iri = $museum.'/heritage/'.($index + 1);
 
         $graph->addResource($iri, self::RDF_TYPE, self::SDP.'HeritageStatus');
-        $graph->addLiteral($iri, self::SDP.'name', $label);
+        $this->tambahNama($graph, $iri, $label);
         $graph->addLiteral($iri, self::SDP.'heritageLabel', $label);
         $graph->addResource($iri, self::SDP.'isHeritageStatusOf', $museum);
     }
@@ -606,6 +615,26 @@ final class MuseumGraphBuilder
         }
 
         $graph->addLiteral($subjek, $properti, $nilai);
+    }
+
+    /**
+     * Nama manusiawi sebuah entitas: ditulis sebagai `rdfs:label` **dan** `sdp:name`.
+     *
+     * Dua-duanya wajib. `rdfs:label` adalah properti standar RDF yang dibaca seluruh
+     * lapisan query (`ChapterQueries`, `MuseumQueries`, `SearchFilter`), sedangkan
+     * `sdp:name` adalah nama yang dipakai generator lama dan masih dirujuk ontologi
+     * (`sdp:name` punya `rdfs:range xsd:string` tanpa domain). Menulis keduanya
+     * membuat kueri lama dan baru sama-sama jalan, dan museum tidak lagi hilang
+     * diam-diam dari hasil ketika ada yang memakai `rdfs:label`.
+     *
+     * Sebelum ini generator hanya menulis `sdp:name`, sehingga
+     * `?museum a sdp:Museum . ?museum rdfs:label ?nama` mengembalikan 0 dari 28
+     * museum — dan itu membuat beranda, halaman museum, serta pencarian kosong.
+     */
+    private function tambahNama(Graph $graph, string $subjek, ?Literal $nama): void
+    {
+        $this->tambahLiteral($graph, $subjek, self::SDP.'name', $nama);
+        $this->tambahLiteral($graph, $subjek, self::RDFS_LABEL, $nama);
     }
 
     /**

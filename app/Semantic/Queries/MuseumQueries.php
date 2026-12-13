@@ -20,6 +20,19 @@ PREFIX res:  <https://museumsumatera.id/resource/>
 PREFIX xsd:  <http://www.w3.org/2001/XMLSchema#>
 SPARQL;
 
+    /**
+     * Basis IRI resource, tanpa prefiks `res:` untuk subjek museum.
+     *
+     * Jangan diganti menjadi `res:museum/{slug}`. Fuseki 6.3.0 salah menjawab
+     * prefixed name yang memuat garis miring di nama lokalnya (`res:museum/foo`):
+     * kueri mengembalikan **nol baris** tanpa galat, sedangkan IRI penuh
+     * `<https://museumsumatera.id/resource/museum/foo>` mengembalikan hasil benar.
+     * Karena itu subjek museum selalu ditulis sebagai IRI penuh lewat {@see iri()},
+     * dan prefiks `res:` hanya dipakai untuk objek yang nama lokalnya tanpa `/`
+     * (`res:theme/etnografi` juga kena, jadi objek pun ditulis penuh).
+     */
+    private const RES = 'https://museumsumatera.id/resource/';
+
     /** Bobot alasan relasi, dari yang paling kuat. Dipakai `related()`. */
     public const BOBOT = [
         'relasi eksplisit' => 4,
@@ -29,9 +42,7 @@ SPARQL;
         'bab bersebelahan' => 1,
     ];
 
-    public function __construct(private FusekiClient $fuseki)
-    {
-    }
+    public function __construct(private FusekiClient $fuseki) {}
 
     /**
      * Satu museum beserta seluruh atributnya.
@@ -59,6 +70,20 @@ SPARQL;
             }
         }
 
+        // Kategori koleksi dan fasilitas juga berulang per baris, sama seperti tema.
+        $kategori = [];
+        $fasilitas = [];
+        foreach ($baris as $r) {
+            foreach (['kategori' => &$kategori, 'fasilitas' => &$fasilitas] as $kolom => &$daftar) {
+                $nilai = $r[$kolom] ?? null;
+
+                if ($nilai !== null && $nilai !== '' && ! in_array($nilai, $daftar, true)) {
+                    $daftar[] = $nilai;
+                }
+            }
+            unset($daftar);
+        }
+
         return [
             'slug' => $slug,
             'iri' => $pertama['museum'] ?? '',
@@ -76,6 +101,9 @@ SPARQL;
             'bab' => isset($pertama['bab']) ? (int) $pertama['bab'] : null,
             'judulBab' => $pertama['judulBab'] ?? null,
             'sejarah' => $pertama['sejarah'] ?? null,
+            'ukuranKoleksi' => isset($pertama['ukuranKoleksi']) ? (int) $pertama['ukuranKoleksi'] : null,
+            'kategori' => $kategori,
+            'fasilitas' => $fasilitas,
         ];
     }
 
@@ -87,6 +115,7 @@ SPARQL;
 
 SELECT ?museum ?nama ?kota ?provinsi ?tema ?era ?tahun ?deskripsi
        ?alamat ?lat ?lon ?verifikasi ?bab ?judulBab ?sejarah
+       ?ukuranKoleksi ?kategori ?fasilitas
 WHERE {
   BIND('.$iri.' AS ?museum)
   ?museum rdfs:label ?nama .
@@ -102,6 +131,11 @@ WHERE {
   OPTIONAL { ?museum sdp:longitude ?lon . }
   OPTIONAL { ?museum sdp:verificationStatus ?verifikasi . }
   OPTIONAL { ?museum sdp:history ?sejarah . }
+  OPTIONAL { ?museum sdp:collectionSize ?ukuranKoleksi . }
+  OPTIONAL { ?museum sdp:hasCollection ?koleksiNode .
+             ?koleksiNode sdp:collectionCategory ?kategori . }
+  OPTIONAL { ?museum sdp:hasFacility ?fasilitasNode .
+             ?fasilitasNode sdp:facilityName ?fasilitas . }
   OPTIONAL { ?museum sdp:chapter ?babNode .
              ?babNode sdp:chapterIndex ?bab ;
                      sdp:chapterTitle ?judulBab . }
@@ -109,18 +143,40 @@ WHERE {
     }
 
     /**
-     * @return array<int, array<string, string|null>>
+     * Isi pameran, dengan benda andalan tampil lebih dulu.
+     *
+     * @return array<int, array<string, string|bool|null>>
      */
     public function exhibits(string $slug): array
     {
-        return $this->fuseki->query($this->exhibitsQuery($slug));
+        $baris = $this->fuseki->query($this->exhibitsQuery($slug));
+
+        foreach ($baris as &$satu) {
+            $satu['andalan'] = $this->boolean($satu['andalan'] ?? null);
+        }
+        unset($satu);
+
+        // Benda andalan lebih dulu; nama sebagai pemecah seri supaya urutannya
+        // sama setiap kali halaman dimuat.
+        usort($baris, function (array $a, array $b): int {
+            return ((int) $b['andalan'] <=> (int) $a['andalan'])
+                ?: strcmp((string) $a['judul'], (string) $b['judul']);
+        });
+
+        return $baris;
+    }
+
+    /** `xsd:boolean` dari Fuseki datang sebagai "true"/"false"/"1"/"0". */
+    private function boolean(mixed $nilai): bool
+    {
+        return in_array(mb_strtolower((string) $nilai, 'UTF-8'), ['true', '1'], true);
     }
 
     public function exhibitsQuery(string $slug): string
     {
         return self::PREFIX.'
 
-SELECT ?judul ?deskripsi ?periode ?asal ?bahan
+SELECT ?judul ?deskripsi ?periode ?asal ?bahan ?andalan
 WHERE {
   '.$this->iri($slug).' sdp:hasExhibit ?node .
   ?node sdp:exhibitTitle ?judul .
@@ -128,6 +184,7 @@ WHERE {
   OPTIONAL { ?node sdp:exhibitPeriod ?periode . }
   OPTIONAL { ?node sdp:exhibitOrigin ?asal . }
   OPTIONAL { ?node sdp:exhibitMaterial ?bahan . }
+  OPTIONAL { ?node sdp:exhibitHighlight ?andalan . }
 }
 ORDER BY ?judul';
     }
@@ -170,6 +227,8 @@ ORDER BY ?judul';
                 'kredit' => $f['kredit'] ?? null,
                 'lisensi' => $f['lisensi'] ?? null,
                 'lisensiUrl' => $f['lisensiUrl'] ?? null,
+                'keterangan' => $f['keterangan'] ?? null,
+                'sumberFoto' => $f['sumberFoto'] ?? null,
                 'detail' => $perFoto[$index] ?? [],
             ];
         }
@@ -181,7 +240,7 @@ ORDER BY ?judul';
     {
         return self::PREFIX.'
 
-SELECT ?index ?url ?alt ?judul ?latar ?periode ?kredit ?lisensi ?lisensiUrl
+SELECT ?index ?url ?alt ?judul ?latar ?periode ?kredit ?lisensi ?lisensiUrl ?keterangan ?sumberFoto
 WHERE {
   '.$this->iri($slug).' sdp:hasImage ?node .
   ?node sdp:imageIndex ?index ;
@@ -193,6 +252,8 @@ WHERE {
   OPTIONAL { ?node sdp:imageCredit ?kredit . }
   OPTIONAL { ?node sdp:imageLicense ?lisensi . }
   OPTIONAL { ?node sdp:imageLicenseUrl ?lisensiUrl . }
+  OPTIONAL { ?node sdp:imageCaption ?keterangan . }
+  OPTIONAL { ?node sdp:imageSource ?sumberFoto . }
 }
 ORDER BY ?index';
     }
@@ -418,10 +479,14 @@ LIMIT 200';
         return $hasil;
     }
 
-    /** IRI lengkap sebuah museum dari slug-nya. */
+    /**
+     * IRI lengkap sebuah museum dari slug-nya.
+     *
+     * Sengaja IRI penuh, bukan `res:{slug}`: lihat catatan di {@see self::RES}.
+     */
     private function iri(string $slug): string
     {
-        return 'res:'.preg_replace('/[^a-z0-9-]/', '', strtolower($slug));
+        return '<'.self::RES.'museum/'.preg_replace('/[^a-z0-9-]/', '', strtolower($slug)).'>';
     }
 
     /** Nama resource terakhir dari sebuah IRI. */

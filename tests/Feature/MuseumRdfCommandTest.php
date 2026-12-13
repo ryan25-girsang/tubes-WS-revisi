@@ -21,7 +21,7 @@ class MuseumRdfCommandTest extends TestCase
         ['Foto', 75],
         ['Sumber', 77],
         ['Fasilitas', 4],
-        ['Triple', 4362],
+        ['Triple', 4713],
     ];
 
     /**
@@ -95,7 +95,7 @@ class MuseumRdfCommandTest extends TestCase
         $this->assertFileExists($tujuan);
         $g = new Graph;
         $g->parse(file_get_contents($tujuan), 'turtle');
-        $this->assertSame(4362, $g->countTriples());
+        $this->assertSame(4713, $g->countTriples());
 
         @unlink($tujuan);
     }
