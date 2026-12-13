@@ -83,13 +83,16 @@
                     @endif
                 </div>
 
-                {{-- 3. Chip tema, lencana verifikasi --}}
+                {{-- 3. Chip tema, chip kategori koleksi, lencana verifikasi --}}
                 <div class="museum-badges">
                     <span class="verifikasi {{ $museum['verifikasi'] === 'terverifikasi' ? 'is-ok' : 'is-warn' }}">
                         {{ $museum['verifikasi'] === 'terverifikasi' ? 'Terverifikasi' : 'Perlu verifikasi' }}
                     </span>
                     @foreach ($museum['tema'] as $t)
                         <span class="chip">{{ $t }}</span>
+                    @endforeach
+                    @foreach ($museum['kategori'] as $k)
+                        <span class="chip chip-koleksi">{{ $k }}</span>
                     @endforeach
                 </div>
 
@@ -100,6 +103,28 @@
             </div>
         </article>
 
+        {{-- Papan ringkas: angkanya dihitung dari data yang sudah dimuat, bukan ditulis tangan. --}}
+        <section class="museum-ringkas">
+            @if ($museum['ukuranKoleksi'] !== null)
+                <div class="ringkas-item ringkas-aksen">
+                    <span class="ringkas-nilai">{{ number_format($museum['ukuranKoleksi'], 0, ',', '.') }}</span>
+                    <span class="ringkas-label">Ukuran koleksi</span>
+                </div>
+            @endif
+            <div class="ringkas-item">
+                <span class="ringkas-nilai">{{ count($exhibits) }}</span>
+                <span class="ringkas-label">Isi pameran</span>
+            </div>
+            <div class="ringkas-item">
+                <span class="ringkas-nilai">{{ count($gallery) }}</span>
+                <span class="ringkas-label">Foto galeri</span>
+            </div>
+            <div class="ringkas-item">
+                <span class="ringkas-nilai">{{ count($sources) }}</span>
+                <span class="ringkas-label">Sumber acuan</span>
+            </div>
+        </section>
+
         {{-- 5. Sejarah --}}
         @if ($museum['sejarah'])
             <section class="museum-section">
@@ -107,6 +132,18 @@
                 @foreach (preg_split('/\n{2,}/', $museum['sejarah']) as $paragraf)
                     <p>{{ trim($paragraf) }}</p>
                 @endforeach
+            </section>
+        @endif
+
+        {{-- 5b. Fasilitas: hanya ada di sebagian kecil museum, jadi muncul bersyarat. --}}
+        @if (! empty($museum['fasilitas']))
+            <section class="museum-section">
+                <h2>Fasilitas</h2>
+                <ul class="fasilitas-list">
+                    @foreach ($museum['fasilitas'] as $f)
+                        <li>{{ $f }}</li>
+                    @endforeach
+                </ul>
             </section>
         @endif
 
@@ -121,6 +158,9 @@
                             <span class="exhibit-number">{{ str_pad((string) ($i + 1), 2, '0', STR_PAD_LEFT) }}</span>
                             <div>
                                 <h3>{{ $ex['judul'] }}</h3>
+                                @if (! empty($ex['andalan']))
+                                    <span class="lencana-andalan">Benda andalan</span>
+                                @endif
                                 @if ($meta !== '')
                                     <p class="exhibit-meta">{{ $meta }}</p>
                                 @endif
@@ -161,6 +201,10 @@
                                     <h3>{{ $g['judul'] }}</h3>
                                 @endif
 
+                                @if ($g['keterangan'])
+                                    <p class="gallery-caption">{{ $g['keterangan'] }}</p>
+                                @endif
+
                                 @if ($g['latar'])
                                     <p class="gallery-bg">{{ $g['latar'] }}</p>
                                 @endif
@@ -182,6 +226,9 @@
                                         @else
                                             {{ $g['lisensi'] }}
                                         @endif
+                                    @endif
+                                    @if ($g['sumberFoto'])
+                                        · <a href="{{ $g['sumberFoto'] }}" target="_blank" rel="noreferrer noopener">sumber</a>
                                     @endif
                                 </p>
                             </figcaption>
@@ -229,7 +276,39 @@
             </section>
         @endif
 
-        {{-- 10. Unduh Turtle --}}
+        {{-- 10. Lokasi: peta mini memakai partial yang sama dengan /peta --}}
+        @if ($museum['lat'] !== null && $museum['lon'] !== null)
+            <section class="museum-section">
+                <div class="section-head-inline">
+                    <h2>Lokasi</h2>
+                    <a class="section-link" href="/peta?province={{ urlencode((string) $museum['provinsi']) }}">Lihat di peta →</a>
+                </div>
+
+                <div class="museum-peta-mini">
+                    @include('partials.peta-svg', [
+                        'titik' => [[
+                            'slug' => $museum['slug'],
+                            'nama' => $museum['nama'],
+                            'kota' => (string) $museum['kota'],
+                            'provinsi' => (string) $museum['provinsi'],
+                            'tema' => $museum['tema'],
+                            'bab' => $museum['bab'],
+                            'lat' => (float) $museum['lat'],
+                            'lon' => (float) $museum['lon'],
+                        ]],
+                        'sorot' => $museum['slug'],
+                        'kecil' => true,
+                    ])
+                </div>
+
+                <p class="section-sub">
+                    {{ $museum['alamat'] ?: 'Alamat tidak tercatat' }} ·
+                    {{ number_format((float) $museum['lat'], 4) }}, {{ number_format((float) $museum['lon'], 4) }}
+                </p>
+            </section>
+        @endif
+
+        {{-- 11. Unduh Turtle --}}
         <section class="museum-section">
             <a class="btn" href="/museum/{{ $museum['slug'] }}.ttl">Unduh Turtle</a>
         </section>
