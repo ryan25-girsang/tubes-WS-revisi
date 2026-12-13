@@ -14,6 +14,7 @@ return Application::configure(basePath: dirname(__DIR__))
             __DIR__.'/../routes/home.php',
             __DIR__.'/../routes/catalog.php',
             __DIR__.'/../routes/museum.php',
+            __DIR__.'/../routes/search.php',
             __DIR__.'/../routes/ask.php',
             __DIR__.'/../routes/peta.php',
         ],

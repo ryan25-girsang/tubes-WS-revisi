@@ -26,7 +26,7 @@
 
                 {{-- Kotak pencarian: form GET biasa. Yang mencocokkan kata adalah
                      SearchFilter, dipanggil CatalogQueries di halaman katalog. --}}
-                @include('partials.search-box')
+                @include('partials.search-box', ['action' => '/cari'])
 
                 <div class="hero-actions">
                     <a class="btn" href="/katalog">Jelajahi katalog</a>
