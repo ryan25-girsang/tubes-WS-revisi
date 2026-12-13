@@ -13,12 +13,12 @@ use App\Services\FusekiClient;
  * tidak menolong karena barisnya memang berbeda di kolom tema — tanpa
  * pengelompokan, museum bertema ganda muncul dua kali sebagai kartu.
  *
- * Catatan penting soal `?deskripsi`: variabel itu **wajib** ada di `WHERE` karena
- * `SearchFilter` mencocokkan kata kunci ke enam field termasuk deskripsi. Bila
- * variabelnya tidak terikat, `FILTER` tidak error tetapi hasilnya hilang
- * diam-diam — mencari "naskah" menghasilkan nol museum padahal ada empat yang
- * cocok. Deskripsi hanya dipakai untuk pencarian dan tidak pernah ditampilkan
- * di kartu.
+ * Catatan penting soal `?deskripsi`, `?alamat`, dan `?sejarah`: variabel itu
+ * **wajib** ada di `WHERE` karena `PencarianGraf` mencocokkan kata kunci ke
+ * kolom-kolom itu. Bila variabelnya tidak terikat, `FILTER` tidak error tetapi
+ * hasilnya hilang diam-diam — mencari "naskah" menghasilkan nol museum padahal
+ * ada empat yang cocok. Ketiganya hanya dipakai untuk pencarian dan tidak pernah
+ * ditampilkan di kartu.
  */
 class CatalogQueries
 {
@@ -26,6 +26,7 @@ class CatalogQueries
 PREFIX sdp:  <https://museumsumatera.id/ontology#>
 PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
 PREFIX xsd:  <http://www.w3.org/2001/XMLSchema#>
+PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
 SPARQL;
 
     /** Batas jumlah museum yang ditampilkan, supaya satu halaman tetap wajar. */
@@ -100,10 +101,12 @@ SPARQL;
 
         $kondisi = '';
 
-        // Pencarian kata kunci. SearchFilter mengembalikan potongan FILTER siap
-        // tempel, atau string kosong bila kata kuncinya kosong.
+        // Pencarian kata kunci. PencarianGraf mengembalikan potongan FILTER siap
+        // tempel, atau string kosong bila kata kuncinya kosong. Ia mencakup kolom
+        // museum sekaligus isi benda pameran, koleksi, fasilitas, foto, bab, dan
+        // alias provinsi.
         if (is_string($q) && $q !== '') {
-            $kondisi .= SearchFilter::contains($q);
+            $kondisi .= PencarianGraf::filter($q);
         }
 
         $provinsi = $this->teks($filter['province'] ?? null);
@@ -146,9 +149,11 @@ WHERE {
              BIND(xsd:integer(STR(?tahunLiteral)) AS ?tahun) }
   OPTIONAL { ?museum sdp:verificationStatus ?verifikasi . }
 
-  # WAJIB: dipakai SearchFilter untuk mencocokkan kata kunci. Jangan dihapus,
+  # WAJIB: dipakai PencarianGraf untuk mencocokkan kata kunci. Jangan dihapus,
   # dan jangan ditampilkan di kartu.
   OPTIONAL { ?museum sdp:description ?deskripsi . }
+  OPTIONAL { ?museum sdp:address ?alamat . }
+  OPTIONAL { ?museum sdp:history ?sejarah . }
 
   OPTIONAL {
     ?museum sdp:hasImage ?img .
