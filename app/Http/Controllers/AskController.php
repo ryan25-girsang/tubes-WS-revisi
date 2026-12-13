@@ -51,6 +51,7 @@ class AskController extends Controller
             'sumber' => [],
             'baris' => [],
             'kolom' => [],
+            'tautan' => [],
         ];
     }
 

@@ -19,7 +19,7 @@ class Nl2SparqlTest extends TestCase
 
     private function jawab(string $pertanyaan, array $baris): array
     {
-        return $this->nl->jawab($pertanyaan, fn (string $q): array => $baris);
+        return $this->nl->jawab($pertanyaan, fn(string $q): array => $baris);
     }
 
     public static function polaProvider(): array
@@ -76,6 +76,132 @@ class Nl2SparqlTest extends TestCase
         $this->assertStringContainsString('museum di <nama provinsi>', $hasil['jawaban']);
     }
 
+    public static function filterTahunProvider(): array
+    {
+        return [
+            'berdiri tahun' => ['museum yang berdiri tahun 1983'],
+            'berdiri diatas tahun' => ['museum yang berdiri diatas tahun 1051'],
+            'didirikan pada tahun' => ['museum yang didirikan pada tahun 1981'],
+            'diresmikan tahun' => ['museum yang diresmikan tahun 1988'],
+            'berdiri angka langsung' => ['museum berdiri 1983'],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('filterTahunProvider')]
+    public function filter_tahun_berdiri_tidak_disalahartikan_sebagai_nama_museum(string $pertanyaan): void
+    {
+        $this->assertNull($this->nl->bacaIntent($pertanyaan));
+
+        $hasil = $this->jawab($pertanyaan, []);
+
+        $this->assertNull($hasil['pola']);
+        $this->assertFalse($hasil['lolos']);
+        $this->assertSame('', $hasil['query']);
+        $this->assertStringContainsString('tahun berdiri', $hasil['jawaban']);
+        $this->assertStringContainsString('belum didukung', $hasil['jawaban']);
+        $this->assertStringNotContainsString('Tidak ditemukan di graf.', $hasil['jawaban']);
+    }
+
+    #[Test]
+    public function pertanyaan_tahun_berdiri_dengan_nama_museum_tetap_pola_lima(): void
+    {
+        $intent = $this->nl->bacaIntent('tahun berapa Museum Cut Nyak Dhien berdiri');
+
+        $this->assertNotNull($intent);
+        $this->assertSame(5, $intent['pola']);
+        $this->assertStringContainsString('Museum Cut Nyak Dhien', $intent['kata']);
+    }
+
+    public static function singkatanProvider(): array
+    {
+        return [
+            'thn brp' => ['thn brp Museum Cut Nyak Dhien berdiri'],
+            'kpn' => ['kpn Museum Cut Nyak Dhien berdiri'],
+            'thn saja' => ['thn Museum Cut Nyak Dhien berdiri'],
+            'yg dgn' => ['museum yg terkait dgn Museum Negeri Jambi'],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('singkatanProvider')]
+    public function singkatan_umum_dinormalkan_sebelum_membaca_intent(string $pertanyaan): void
+    {
+        $intent = $this->nl->bacaIntent($pertanyaan);
+
+        $this->assertNotNull($intent, "singkatan '{$pertanyaan}' tidak dikenali");
+    }
+
+    #[Test]
+    public function singkatan_tidak_merusak_huruf_besar_nama_museum(): void
+    {
+        $intent = $this->nl->bacaIntent('thn brp Museum Cut Nyak Dhien berdiri');
+
+        $this->assertNotNull($intent);
+        $this->assertSame(5, $intent['pola']);
+        $this->assertStringContainsString('Museum Cut Nyak Dhien', $intent['kata']);
+    }
+
+    public static function typoKataKunciProvider(): array
+    {
+        return [
+            'musem' => ['musem di Aceh', 1],
+            'berdirri' => ['kapan Museum Negeri Aceh berdirri', 5],
+            'provnsi' => ['provnsi dengan museum terbanyak', 4],
+            'terkait typo' => ['museum yang terkaitt dengan Museum Negeri Jambi', 6],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('typoKataKunciProvider')]
+    public function typo_pada_kata_kunci_tetap_dikenali(string $pertanyaan, int $pola): void
+    {
+        $intent = $this->nl->bacaIntent($pertanyaan);
+
+        $this->assertNotNull($intent, "typo '{$pertanyaan}' tidak dikenali");
+        $this->assertSame($pola, $intent['pola']);
+    }
+
+    #[Test]
+    public function kata_kunci_pendek_tidak_difuzzykan_sehingga_tidak_salah_cocok(): void
+    {
+        $this->assertNull($this->nl->bacaIntent('siapa presiden pertama Indonesia'));
+    }
+
+    #[Test]
+    public function nama_museum_typo_tetap_ditemukan_sebagai_anchor(): void
+    {
+        $baris = [
+            ['iri' => Nl2Sparql::RES . 'museum/cut-nyak-dhien', 'label' => 'Museum Cut Nyak Dhien'],
+            ['iri' => Nl2Sparql::RES . 'museum/negeri-aceh', 'label' => 'Museum Negeri Aceh'],
+        ];
+
+        $jangkar = $this->nl->cariEntitas(
+            'kapan Museum Cut Nak Dhien berdiri',
+            fn(): array => $baris,
+            'museum',
+        );
+
+        $this->assertNotNull($jangkar);
+        $this->assertSame('Museum Cut Nyak Dhien', $jangkar['label']);
+    }
+
+    #[Test]
+    public function anchor_fuzzy_tidak_memilih_entitas_yang_jauh(): void
+    {
+        $baris = [
+            ['iri' => Nl2Sparql::RES . 'museum/negeri-aceh', 'label' => 'Museum Negeri Aceh'],
+        ];
+
+        $jangkar = $this->nl->cariEntitas(
+            'kapan Museum Negeri Jambi berdiri',
+            fn(): array => $baris,
+            'museum',
+        );
+
+        $this->assertNull($jangkar);
+    }
+
     #[Test]
     public function pertanyaan_kosong_ditangani(): void
     {
@@ -121,7 +247,7 @@ class Nl2SparqlTest extends TestCase
         foreach ($pertanyaan as $t) {
             $hasil = $this->jawab($t, []);
 
-            $this->assertTrue($hasil['lolos'], "query '{$t}' ditolak: ".$hasil['pesan']);
+            $this->assertTrue($hasil['lolos'], "query '{$t}' ditolak: " . $hasil['pesan']);
             $this->assertNotSame('', $hasil['query']);
             $this->assertMatchesRegularExpression('/\bLIMIT\s+(\d+)\b/i', $hasil['query']);
 
@@ -157,8 +283,8 @@ class Nl2SparqlTest extends TestCase
         $dipakai = null;
 
         $baris = [
-            ['iri' => Nl2Sparql::RES.'province/aceh', 'label' => 'Aceh'],
-            ['iri' => Nl2Sparql::RES.'province/sumatera-utara', 'label' => 'Sumatera Utara'],
+            ['iri' => Nl2Sparql::RES . 'province/aceh', 'label' => 'Aceh'],
+            ['iri' => Nl2Sparql::RES . 'province/sumatera-utara', 'label' => 'Sumatera Utara'],
         ];
 
         $hasil = $this->nl->jawab('museum di aceh', function (string $q) use (&$dipakai, $baris): array {
@@ -173,7 +299,8 @@ class Nl2SparqlTest extends TestCase
 
         $this->assertSame(1, $hasil['pola']);
         $this->assertNotNull($dipakai);
-        $this->assertStringContainsString('LIMIT '.Nl2Sparql::MAX_LIMIT, $dipakai);
+        assert(is_string($dipakai));
+        $this->assertStringContainsString('LIMIT ' . Nl2Sparql::MAX_LIMIT, $dipakai);
         $this->assertStringContainsString('rdfs:label', $dipakai);
         $this->assertStringContainsString('sdp:name', $dipakai);
         $this->assertStringNotContainsString('LIMIT 500', $dipakai);
@@ -183,13 +310,135 @@ class Nl2SparqlTest extends TestCase
     public function pencarian_entitas_tidak_peka_huruf_besar_kecil(): void
     {
         $baris = [
-            ['iri' => Nl2Sparql::RES.'province/aceh', 'label' => 'Aceh'],
+            ['iri' => Nl2Sparql::RES . 'province/aceh', 'label' => 'Aceh'],
         ];
 
-        $jangkar = $this->nl->cariEntitas('MUSEUM DI ACEH', fn (): array => $baris, 'provinsi');
+        $jangkar = $this->nl->cariEntitas('MUSEUM DI ACEH', fn(): array => $baris, 'provinsi');
 
         $this->assertNotNull($jangkar);
         $this->assertSame('Aceh', $jangkar['label']);
+    }
+
+    #[Test]
+    public function typo_transposisi_pada_nama_museum_tetap_ditemukan(): void
+    {
+        $baris = [
+            ['iri' => Nl2Sparql::RES . 'museum/cut-nyak-dhien', 'label' => 'Museum Cut Nyak Dhien'],
+            ['iri' => Nl2Sparql::RES . 'museum/negeri-aceh', 'label' => 'Museum Negeri Aceh'],
+        ];
+
+        $jangkar = $this->nl->cariEntitas(
+            'tahun berapa muesum Cut Nyak Dhien berdiri',
+            fn(): array => $baris,
+            'museum',
+        );
+
+        $this->assertNotNull($jangkar);
+        $this->assertSame('Museum Cut Nyak Dhien', $jangkar['label']);
+    }
+
+    #[Test]
+    public function typo_transposisi_pada_kata_kunci_tetap_dikenali(): void
+    {
+        $intent = $this->nl->bacaIntent('muesum di Aceh');
+
+        $this->assertNotNull($intent);
+        $this->assertSame(1, $intent['pola']);
+    }
+
+    #[Test]
+    public function typo_transposisi_pada_nama_museum_menghasilkan_jawaban_tahun(): void
+    {
+        $baris = [
+            ['iri' => Nl2Sparql::RES . 'museum/cut-nyak-dhien', 'label' => 'Museum Cut Nyak Dhien'],
+        ];
+
+        $dipakai = null;
+
+        $hasil = $this->nl->jawab('tahun berapa muesum Cut Nyak Dhien berdiri', function (string $q) use (&$dipakai, $baris): array {
+            if (str_contains($q, '?iri a sdp:Museum')) {
+                return $baris;
+            }
+
+            $dipakai = $q;
+
+            return [['nama' => 'Museum Cut Nyak Dhien', 'tahun' => '1983']];
+        });
+
+        $this->assertSame(5, $hasil['pola']);
+        assert(is_string($dipakai));
+        $this->assertStringContainsString('BIND(<' . Nl2Sparql::RES . 'museum/cut-nyak-dhien>', $dipakai);
+        $this->assertSame('Museum Cut Nyak Dhien berdiri tahun 1983.', $hasil['jawaban']);
+    }
+
+    #[Test]
+    public function anchor_fuzzy_tetap_menolak_entitas_yang_jauh_setelah_damerau(): void
+    {
+        $baris = [
+            ['iri' => Nl2Sparql::RES . 'museum/negeri-aceh', 'label' => 'Museum Negeri Aceh'],
+        ];
+
+        $jangkar = $this->nl->cariEntitas(
+            'kapan Museum Negeri Jambi berdiri',
+            fn(): array => $baris,
+            'museum',
+        );
+
+        $this->assertNull($jangkar);
+    }
+
+    #[Test]
+    public function kolom_iri_tidak_ditampilkan_dan_tautan_museum_disediakan(): void
+    {
+        $baris = [
+            [
+                'terkait' => Nl2Sparql::RES . 'museum/museum-siginjai',
+                'nama' => 'Museum Siginjai',
+            ],
+        ];
+
+        $hasil = $this->nl->jawab('museum yang terkait dengan Museum Negeri Jambi', function (string $q) use ($baris): array {
+            if (str_contains($q, '?iri a sdp:Museum')) {
+                return [
+                    ['iri' => Nl2Sparql::RES . 'museum/museum-negeri-jambi', 'label' => 'Museum Negeri Jambi'],
+                ];
+            }
+
+            return $baris;
+        });
+
+        $this->assertSame(['nama'], $hasil['kolom']);
+        $this->assertArrayHasKey('Museum Siginjai', $hasil['tautan']);
+        $this->assertSame('museum-siginjai', $hasil['tautan']['Museum Siginjai']);
+    }
+
+    #[Test]
+    public function tautan_jangkar_tersedia_untuk_pola_tahun_berdiri(): void
+    {
+        $baris = [
+            ['nama' => 'Museum Cut Nyak Dhien', 'tahun' => '1983'],
+        ];
+
+        $hasil = $this->nl->jawab('tahun berapa Museum Cut Nyak Dhien berdiri', function (string $q) use ($baris): array {
+            if (str_contains($q, '?iri a sdp:Museum')) {
+                return [
+                    ['iri' => Nl2Sparql::RES . 'museum/cut-nyak-dhien', 'label' => 'Museum Cut Nyak Dhien'],
+                ];
+            }
+
+            return $baris;
+        });
+
+        $this->assertArrayHasKey('Museum Cut Nyak Dhien', $hasil['tautan']);
+        $this->assertSame('cut-nyak-dhien', $hasil['tautan']['Museum Cut Nyak Dhien']);
+    }
+
+    #[Test]
+    public function tautan_kosong_saat_tidak_ada_iri_museum(): void
+    {
+        $hasil = $this->nl->jawab('museum di AntahBerantah', fn(): array => []);
+
+        $this->assertSame([], $hasil['tautan']);
     }
 
     #[Test]
@@ -205,7 +454,7 @@ class Nl2SparqlTest extends TestCase
     public function museum_ditemukan_membuat_query_pola_lima_memakai_iri(): void
     {
         $baris = [
-            ['iri' => Nl2Sparql::RES.'museum/museum-negeri-aceh', 'label' => 'Museum Negeri Aceh'],
+            ['iri' => Nl2Sparql::RES . 'museum/museum-negeri-aceh', 'label' => 'Museum Negeri Aceh'],
         ];
 
         $hasil = $this->nl->jawab('kapan Museum Negeri Aceh berdiri', function (string $q) use ($baris): array {
@@ -216,18 +465,18 @@ class Nl2SparqlTest extends TestCase
             return [];
         });
 
-        $this->assertStringContainsString('BIND(<'.Nl2Sparql::RES.'museum/museum-negeri-aceh> AS ?museum)', $hasil['query']);
+        $this->assertStringContainsString('BIND(<' . Nl2Sparql::RES . 'museum/museum-negeri-aceh> AS ?museum)', $hasil['query']);
     }
 
     #[Test]
     public function entitas_dengan_label_terpanjang_yang_dipilih(): void
     {
         $baris = [
-            ['iri' => Nl2Sparql::RES.'museum/aceh', 'label' => 'Aceh'],
-            ['iri' => Nl2Sparql::RES.'museum/museum-negeri-aceh', 'label' => 'Museum Negeri Aceh'],
+            ['iri' => Nl2Sparql::RES . 'museum/aceh', 'label' => 'Aceh'],
+            ['iri' => Nl2Sparql::RES . 'museum/museum-negeri-aceh', 'label' => 'Museum Negeri Aceh'],
         ];
 
-        $jangkar = $this->nl->cariEntitas('kapan Museum Negeri Aceh berdiri', fn (): array => $baris, 'museum');
+        $jangkar = $this->nl->cariEntitas('kapan Museum Negeri Aceh berdiri', fn(): array => $baris, 'museum');
 
         $this->assertNotNull($jangkar);
         $this->assertSame('Museum Negeri Aceh', $jangkar['label']);
@@ -241,7 +490,7 @@ class Nl2SparqlTest extends TestCase
             ['iri' => 'https://museumsumatera.id/resource/museum/aceh> . ?s ?p ?o', 'label' => 'Aceh'],
         ];
 
-        $jangkar = $this->nl->cariEntitas('museum di Aceh', fn (): array => $baris, 'provinsi');
+        $jangkar = $this->nl->cariEntitas('museum di Aceh', fn(): array => $baris, 'provinsi');
 
         $this->assertNull($jangkar);
     }
@@ -250,8 +499,8 @@ class Nl2SparqlTest extends TestCase
     public function verbalisasi_daftar_museum_menyebut_jumlah_dan_nama(): void
     {
         $baris = [
-            ['museum' => Nl2Sparql::RES.'museum/museum-negeri-aceh', 'nama' => 'Museum Negeri Aceh', 'kota' => 'Banda Aceh', 'provinsi' => 'Aceh'],
-            ['museum' => Nl2Sparql::RES.'museum/museum-tsunami-aceh', 'nama' => 'Museum Tsunami Aceh', 'kota' => 'Banda Aceh', 'provinsi' => 'Aceh'],
+            ['museum' => Nl2Sparql::RES . 'museum/museum-negeri-aceh', 'nama' => 'Museum Negeri Aceh', 'kota' => 'Banda Aceh', 'provinsi' => 'Aceh'],
+            ['museum' => Nl2Sparql::RES . 'museum/museum-tsunami-aceh', 'nama' => 'Museum Tsunami Aceh', 'kota' => 'Banda Aceh', 'provinsi' => 'Aceh'],
         ];
 
         $hasil = $this->jawab('museum di Aceh', $baris);
@@ -262,7 +511,7 @@ class Nl2SparqlTest extends TestCase
             $hasil['jawaban'],
         );
         $this->assertSame(
-            [Nl2Sparql::RES.'museum/museum-negeri-aceh', Nl2Sparql::RES.'museum/museum-tsunami-aceh'],
+            [Nl2Sparql::RES . 'museum/museum-negeri-aceh', Nl2Sparql::RES . 'museum/museum-tsunami-aceh'],
             $hasil['sumber'],
         );
     }
@@ -272,7 +521,7 @@ class Nl2SparqlTest extends TestCase
     {
         $baris = [];
         for ($i = 1; $i <= 13; $i++) {
-            $baris[] = ['museum' => Nl2Sparql::RES.'museum/m'.$i, 'nama' => 'Museum '.$i];
+            $baris[] = ['museum' => Nl2Sparql::RES . 'museum/m' . $i, 'nama' => 'Museum ' . $i];
         }
 
         $hasil = $this->jawab('museum di Aceh', $baris);
@@ -336,11 +585,11 @@ class Nl2SparqlTest extends TestCase
     public function verbalisasi_museum_terkait(): void
     {
         $entitas = [
-            ['iri' => Nl2Sparql::RES.'museum/museum-negeri-jambi', 'label' => 'Museum Negeri Jambi'],
+            ['iri' => Nl2Sparql::RES . 'museum/museum-negeri-jambi', 'label' => 'Museum Negeri Jambi'],
         ];
 
         $baris = [
-            ['terkait' => Nl2Sparql::RES.'museum/museum-siginjai', 'nama' => 'Museum Siginjai'],
+            ['terkait' => Nl2Sparql::RES . 'museum/museum-siginjai', 'nama' => 'Museum Siginjai'],
         ];
 
         $hasil = $this->nl->jawab('museum yang terkait dengan Museum Negeri Jambi', function (string $q) use ($entitas, $baris): array {
@@ -355,14 +604,14 @@ class Nl2SparqlTest extends TestCase
             'Museum yang terkait dengan Museum Negeri Jambi (relasi eksplisit): Museum Siginjai.',
             $hasil['jawaban'],
         );
-        $this->assertSame([Nl2Sparql::RES.'museum/museum-siginjai'], $hasil['sumber']);
+        $this->assertSame([Nl2Sparql::RES . 'museum/museum-siginjai'], $hasil['sumber']);
     }
 
     #[Test]
     public function museum_terkait_tanpa_relasi_dijawab_jujur(): void
     {
         $baris = [
-            ['iri' => Nl2Sparql::RES.'museum/museum-negeri-aceh', 'label' => 'Museum Negeri Aceh'],
+            ['iri' => Nl2Sparql::RES . 'museum/museum-negeri-aceh', 'label' => 'Museum Negeri Aceh'],
         ];
 
         $hasil = $this->nl->jawab('museum yang terkait dengan Museum Negeri Aceh', function (string $q) use ($baris): array {
@@ -476,7 +725,7 @@ class Nl2SparqlTest extends TestCase
     {
         $cek = $this->nl->periksa(
             "PREFIX sdp: <https://museumsumatera.id/ontology#>\n"
-            ."SELECT ?s WHERE { ?s a sdp:Museum ; sdp:name ?n ; sdp:openingHours ?h ; sdp:governingBody ?g } LIMIT 10"
+                . "SELECT ?s WHERE { ?s a sdp:Museum ; sdp:name ?n ; sdp:openingHours ?h ; sdp:governingBody ?g } LIMIT 10"
         );
 
         $this->assertTrue($cek['lolos'], $cek['pesan']);
@@ -496,7 +745,7 @@ class Nl2SparqlTest extends TestCase
 
         foreach ($pertanyaan as $t) {
             $cek = $this->nl->periksa($this->nl->rakitQuery($this->nl->bacaIntent($t), null));
-            $this->assertTrue($cek['lolos'], "query '{$t}' ditolak: ".$cek['pesan']);
+            $this->assertTrue($cek['lolos'], "query '{$t}' ditolak: " . $cek['pesan']);
         }
     }
 

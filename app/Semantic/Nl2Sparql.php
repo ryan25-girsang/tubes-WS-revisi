@@ -120,6 +120,20 @@ SPARQL;
         6 => 'Museum terkait',
     ];
 
+    private const SINGKATAN = [
+        'thn' => 'tahun',
+        'brp' => 'berapa',
+        'kpn' => 'kapan',
+        'yg' => 'yang',
+        'dgn' => 'dengan',
+        'jml' => 'jumlah',
+        'jmlh' => 'jumlah',
+        'prov' => 'provinsi',
+        'tgl' => 'tanggal',
+    ];
+
+    private const PANJANG_MIN_FUZZY = 5;
+
     private array $kosakata;
 
     public function __construct()
@@ -142,7 +156,11 @@ SPARQL;
         $intent = $this->bacaIntent($pertanyaan);
 
         if ($intent === null) {
-            return $this->kosong($pertanyaan, $this->pesanBelumDikenali());
+            $pesan = $this->adalahFilterTahun($pertanyaan)
+                ? $this->pesanFilterTahun()
+                : $this->pesanBelumDikenali();
+
+            return $this->kosong($pertanyaan, $pesan);
         }
 
         $jangkar = null;
@@ -165,6 +183,7 @@ SPARQL;
                 'sumber' => [],
                 'baris' => [],
                 'kolom' => [],
+                'tautan' => [],
             ];
         }
 
@@ -181,28 +200,116 @@ SPARQL;
             'jawaban' => $jawaban,
             'sumber' => $sumber,
             'baris' => $baris,
-            'kolom' => array_keys($baris[0] ?? []),
+            'kolom' => $this->kolomTampil($baris),
+            'tautan' => $this->kumpulkanTautan($jangkar, $baris),
         ];
+    }
+
+    private function kolomTampil(array $baris): array
+    {
+        $kolom = array_keys($baris[0] ?? []);
+
+        return array_values(array_filter($kolom, function (string $satu) use ($baris): bool {
+            foreach ($baris as $b) {
+                $nilai = $b[$satu] ?? null;
+
+                if (! is_string($nilai) || ! $this->iriAman($nilai)) {
+                    return true;
+                }
+            }
+
+            return false;
+        }));
+    }
+
+    private function kumpulkanTautan(?array $jangkar, array $baris): array
+    {
+        $tautan = [];
+
+        $tambah = function (?string $iri, ?string $label) use (&$tautan): void {
+            if (! is_string($iri) || ! is_string($label) || $label === '') {
+                return;
+            }
+
+            $slug = $this->slugMuseum($iri);
+            if ($slug === null) {
+                return;
+            }
+
+            $tautan[$label] = $slug;
+        };
+
+        $tambah($jangkar['iri'] ?? null, $jangkar['label'] ?? null);
+
+        foreach ($baris as $b) {
+            if (! is_array($b)) {
+                continue;
+            }
+
+            foreach ($b as $nama => $nilai) {
+                if (! is_string($nilai) || ! str_starts_with($nilai, self::RES . 'museum/')) {
+                    continue;
+                }
+
+                $tambah($nilai, $this->labelUntuk($b, $nama));
+            }
+        }
+
+        return $tautan;
+    }
+
+    private function labelUntuk(array $baris, string $kolomIri): ?string
+    {
+        $nama = $baris['nama'] ?? null;
+        if (is_string($nama) && $nama !== '') {
+            return $nama;
+        }
+
+        foreach ($baris as $kunci => $nilai) {
+            if ($kunci !== $kolomIri && is_string($nilai) && $nilai !== '' && ! $this->iriAman($nilai)) {
+                return $nilai;
+            }
+        }
+
+        return null;
+    }
+
+    private function slugMuseum(string $iri): ?string
+    {
+        $awalan = self::RES . 'museum/';
+
+        if (! str_starts_with($iri, $awalan)) {
+            return null;
+        }
+
+        $slug = substr($iri, strlen($awalan));
+
+        if (preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/', $slug) !== 1) {
+            return null;
+        }
+
+        return $slug;
     }
 
     public function bacaIntent(string $pertanyaan): ?array
     {
         $asli = preg_replace('/\s+/', ' ', trim($pertanyaan)) ?? trim($pertanyaan);
         $asli = rtrim($asli, "?.! ");
+        $asli = $this->normalisasiSingkatan($asli);
         $t = mb_strtolower($asli);
 
-        if (str_contains($t, 'terbanyak') && str_contains($t, 'provinsi')) {
+        if ($this->mengandungKata($t, ['terbanyak']) && $this->mengandungKata($t, ['provinsi'])) {
             return ['pola' => 4, 'jenisEntitas' => null, 'kata' => ''];
         }
 
         if (
-            str_contains($t, 'provinsi')
+            $this->mengandungKata($t, ['provinsi'])
             && (str_contains($t, 'per provinsi') || str_contains($t, 'tiap provinsi'))
         ) {
             return ['pola' => 3, 'jenisEntitas' => null, 'kata' => ''];
         }
 
-        if (str_contains($t, 'terkait')) {
+        if ($this->mengandungKata($t, ['terkait'])) {
             $kata = '';
             if (preg_match('/\bterkait(?:\s+dengan)?\s+(.+)$/iu', $asli, $m) === 1) {
                 $kata = trim($m[1]);
@@ -211,20 +318,25 @@ SPARQL;
             return ['pola' => 6, 'jenisEntitas' => 'museum', 'kata' => $kata];
         }
 
-        if ((str_contains($t, 'berdiri') || str_contains($t, 'didirikan') || str_contains($t, 'diresmikan'))
-            && (str_contains($t, 'kapan') || str_contains($t, 'tahun'))
+        if ($this->adalahFilterTahun($t)) {
+            return null;
+        }
+
+        if (
+            $this->mengandungKata($t, ['berdiri', 'didirikan', 'diresmikan'])
+            && $this->mengandungKata($t, ['kapan', 'tahun'])
         ) {
             $kata = '';
             if (preg_match('/(?:kapan|tahun)\s+(.+?)\s+(?:berdiri|didirikan|diresmikan)/iu', $asli, $m) === 1) {
                 $kata = trim($m[1]);
-            } elseif (preg_match('/\b(?:berdiri|didirikan|diresmikan)nya?\s+(.+)$/iu', $asli, $m) === 1) {
+            } elseif (preg_match('/\b(?:berdiri|didirikan|diresmikan)(?:nya)?\s+(.+)$/iu', $asli, $m) === 1) {
                 $kata = trim($m[1]);
             }
 
             return ['pola' => 5, 'jenisEntitas' => 'museum', 'kata' => $kata];
         }
 
-        if (str_contains($t, 'tema') || str_contains($t, 'bertema')) {
+        if ($this->mengandungKata($t, ['tema', 'bertema'])) {
             $kata = '';
             if (preg_match('/\b(?:bertema|tema)\s+(.+)$/iu', $asli, $m) === 1) {
                 $kata = trim($m[1]);
@@ -233,7 +345,7 @@ SPARQL;
             return ['pola' => 2, 'jenisEntitas' => 'tema', 'kata' => $kata];
         }
 
-        if (str_contains($t, 'museum') && preg_match('/\bdi\b/u', $t) === 1) {
+        if ($this->mengandungKata($t, ['museum']) && preg_match('/\bdi\b/u', $t) === 1) {
             $kata = '';
             if (preg_match('/\bdi\s+(.+)$/iu', $asli, $m) === 1) {
                 $kata = trim($m[1]);
@@ -247,6 +359,101 @@ SPARQL;
         }
 
         return null;
+    }
+
+    private function normalisasiSingkatan(string $teks): string
+    {
+        return preg_replace_callback(
+            '/\b\p{L}+\b/u',
+            fn(array $m): string => self::SINGKATAN[mb_strtolower($m[0])] ?? $m[0],
+            $teks,
+        ) ?? $teks;
+    }
+
+    private function token(string $teks): array
+    {
+        $token = preg_split('/[^\p{L}\p{N}]+/u', mb_strtolower($teks), -1, PREG_SPLIT_NO_EMPTY);
+
+        return $token === false ? [] : $token;
+    }
+
+    private function cocokKata(string $kata, string $kunci): bool
+    {
+        if ($kata === $kunci) {
+            return true;
+        }
+
+        if (mb_strlen($kunci) < self::PANJANG_MIN_FUZZY) {
+            return false;
+        }
+
+        if (abs(mb_strlen($kata) - mb_strlen($kunci)) > 1) {
+            return false;
+        }
+
+        return $this->damerau($kata, $kunci) <= 1;
+    }
+
+    private function damerau(string $a, string $b): int
+    {
+        $panjangA = mb_strlen($a);
+        $panjangB = mb_strlen($b);
+
+        if ($panjangA === 0) {
+            return $panjangB;
+        }
+
+        if ($panjangB === 0) {
+            return $panjangA;
+        }
+
+        $hurufA = mb_str_split($a);
+        $hurufB = mb_str_split($b);
+
+        $d = [];
+        for ($i = 0; $i <= $panjangA; $i++) {
+            $d[$i] = [$i];
+        }
+        for ($j = 0; $j <= $panjangB; $j++) {
+            $d[0][$j] = $j;
+        }
+
+        for ($i = 1; $i <= $panjangA; $i++) {
+            for ($j = 1; $j <= $panjangB; $j++) {
+                $biaya = $hurufA[$i - 1] === $hurufB[$j - 1] ? 0 : 1;
+
+                $d[$i][$j] = min(
+                    $d[$i - 1][$j] + 1,
+                    $d[$i][$j - 1] + 1,
+                    $d[$i - 1][$j - 1] + $biaya,
+                );
+
+                if (
+                    $i > 1 && $j > 1
+                    && $hurufA[$i - 1] === $hurufB[$j - 2]
+                    && $hurufA[$i - 2] === $hurufB[$j - 1]
+                ) {
+                    $d[$i][$j] = min($d[$i][$j], $d[$i - 2][$j - 2] + 1);
+                }
+            }
+        }
+
+        return $d[$panjangA][$panjangB];
+    }
+
+    private function mengandungKata(string $teks, array $kandidat): bool
+    {
+        $token = $this->token($teks);
+
+        foreach ($kandidat as $kunci) {
+            foreach ($token as $kata) {
+                if ($this->cocokKata($kata, $kunci)) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     public function cariEntitas(string $pertanyaan, callable $run, string $jenis): ?array
@@ -288,12 +495,74 @@ SPARQL;
         }
 
         if ($calon === []) {
-            return null;
+            return $this->cariEntitasFuzzy($teks, $baris, $jenis);
         }
 
         usort($calon, fn(array $a, array $b): int => strlen($b['label']) <=> strlen($a['label']));
 
         return $calon[0];
+    }
+
+    private function cariEntitasFuzzy(string $teks, array $baris, string $jenis): ?array
+    {
+        $token = $this->token($teks);
+        $jumlahToken = count($token);
+        $terbaik = null;
+        $jarakTerbaik = PHP_INT_MAX;
+
+        foreach ($baris as $row) {
+            $iri = $row['iri'] ?? '';
+            $label = $row['label'] ?? '';
+            if (! is_string($iri) || ! is_string($label)) {
+                continue;
+            }
+            if ($iri === '' || $label === '' || ! $this->iriAman($iri)) {
+                continue;
+            }
+
+            $tokenLabel = $this->token($label);
+            $panjang = count($tokenLabel);
+            if ($panjang === 0 || $panjang > $jumlahToken) {
+                continue;
+            }
+
+            $jarak = $this->jarakJendela($token, $tokenLabel);
+            if ($jarak === null) {
+                continue;
+            }
+
+            $ambang = max(1, (int) floor($panjang / 3));
+            if ($jarak > $ambang) {
+                continue;
+            }
+
+            if ($jarak < $jarakTerbaik) {
+                $jarakTerbaik = $jarak;
+                $terbaik = ['iri' => $iri, 'label' => $label, 'jenis' => $jenis];
+            }
+        }
+
+        return $terbaik;
+    }
+
+    private function jarakJendela(array $token, array $tokenLabel): ?int
+    {
+        $panjang = count($tokenLabel);
+        $jumlah = count($token);
+        $terkecil = null;
+
+        for ($i = 0; $i + $panjang <= $jumlah; $i++) {
+            $jendela = array_slice($token, $i, $panjang);
+            $jarak = 0;
+
+            for ($j = 0; $j < $panjang; $j++) {
+                $jarak += $this->damerau($jendela[$j], $tokenLabel[$j]);
+            }
+
+            $terkecil = $terkecil === null ? $jarak : min($terkecil, $jarak);
+        }
+
+        return $terkecil;
     }
 
     public function rakitQuery(array $intent, ?array $jangkar): string
@@ -643,6 +912,24 @@ SPARQL;
         return $daftar;
     }
 
+    private function adalahFilterTahun(string $pertanyaan): bool
+    {
+        $t = mb_strtolower($pertanyaan);
+
+        return preg_match('/\b(?:berdiri|didirikan|diresmikan)\b.{0,60}?\btahun\s+\d{3,4}\b/iu', $t) === 1
+            || preg_match('/\b(?:berdiri|didirikan|diresmikan)\s+\d{3,4}\b/iu', $t) === 1;
+    }
+
+    private function pesanFilterTahun(): string
+    {
+        return implode("\n", [
+            'Pertanyaan yang memfilter museum berdasarkan tahun berdiri belum didukung.',
+            'Graf memang menyimpan tahun berdiri, tetapi sistem belum punya pola untuk menyaringnya.',
+            'Coba bentuk yang dikenali, misalnya:',
+            '- kapan <nama museum> berdiri',
+        ]);
+    }
+
     private function pesanBelumDikenali(): string
     {
         return implode("\n", [
@@ -670,6 +957,7 @@ SPARQL;
             'sumber' => [],
             'baris' => [],
             'kolom' => [],
+            'tautan' => [],
         ];
     }
 }

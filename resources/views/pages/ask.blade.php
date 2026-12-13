@@ -19,15 +19,8 @@
     <form class="tanya-form" method="GET" action="{{ route('ask.index') }}">
         <label for="q" class="label">Pertanyaan</label>
         <div class="tanya-form-baris">
-            <input
-                id="q"
-                type="text"
-                name="q"
-                value="{{ $pertanyaan }}"
-                placeholder="Misalnya: museum apa saja yang ada di Aceh?"
-                maxlength="300"
-                autocomplete="off"
-            >
+            <input id="q" type="text" name="q" value="{{ $pertanyaan }}"
+                placeholder="Misalnya: museum apa saja yang ada di Aceh?" maxlength="300" autocomplete="off">
             <button type="submit">Tanya</button>
         </div>
     </form>
@@ -47,50 +40,8 @@
         <div class="tanya-hasil">
             <section>
                 <p class="label">Jawaban</p>
-                <div class="tanya-jawaban">{!! nl2br(e($hasil['jawaban'])) !!}</div>
+                <div class="tanya-jawaban">{!! \App\Support\JawabanTautan::render($hasil['jawaban'], $hasil['tautan'] ?? []) !!}</div>
             </section>
-
-            @if (! empty($hasil['baris']))
-                <section>
-                    <p class="label">Baris hasil ({{ count($hasil['baris']) }})</p>
-                    <div class="tanya-tabel-bungkus">
-                        <table class="tanya-tabel">
-                            <thead>
-                                <tr>
-                                    @foreach ($hasil['kolom'] as $kolom)
-                                        <th>{{ $kolom }}</th>
-                                    @endforeach
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @foreach (array_slice($hasil['baris'], 0, 10) as $baris)
-                                    <tr>
-                                        @foreach ($hasil['kolom'] as $kolom)
-                                            <td>{{ $baris[$kolom] ?? '' }}</td>
-                                        @endforeach
-                                    </tr>
-                                @endforeach
-                            </tbody>
-                        </table>
-                    </div>
-                    @if (count($hasil['baris']) > 10)
-                        <p class="tanya-catatan">
-                            Menampilkan 10 baris pertama dari {{ count($hasil['baris']) }} baris.
-                        </p>
-                    @endif
-                </section>
-            @endif
-
-            @if (! empty($hasil['sumber']))
-                <section>
-                    <p class="label">Sumber (IRI di graf)</p>
-                    <ul class="tanya-sumber">
-                        @foreach ($hasil['sumber'] as $iri)
-                            <li>{{ $iri }}</li>
-                        @endforeach
-                    </ul>
-                </section>
-            @endif
         </div>
     @endif
 
