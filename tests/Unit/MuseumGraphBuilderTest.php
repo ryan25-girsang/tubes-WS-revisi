@@ -296,10 +296,34 @@ class MuseumGraphBuilderTest extends TestCase
         $pertama = $b->build();
         $kedua = $b->build();
 
-        $this->assertSame(4713, $pertama->countTriples());
+        $this->assertSame(4724, $pertama->countTriples());
         $this->assertSame($pertama->countTriples(), $kedua->countTriples());
         $this->assertSame($pertama->toRdfPhp(), $kedua->toRdfPhp());
         $this->assertSame($pertama->serialise('turtle'), $kedua->serialise('turtle'));
+    }
+
+    public function test_alias_provinsi_ditulis_sebagai_skos_alt_label(): void
+    {
+        $g = $this->satuMuseum()->build();
+        $provinsi = 'https://museumsumatera.id/resource/province/aceh';
+
+        $this->assertSame(
+            ['Aceh'],
+            array_map('strval', $g->all($provinsi, '<http://www.w3.org/2000/01/rdf-schema#label>')),
+        );
+
+        $alias = array_map('strval', $g->all($provinsi, '<http://www.w3.org/2004/02/skos/core#altLabel>'));
+
+        $this->assertContains('NAD', $alias);
+        $this->assertContains('Nanggroe Aceh Darussalam', $alias);
+    }
+
+    public function test_provinsi_tanpa_alias_tidak_menghasilkan_alt_label(): void
+    {
+        $g = $this->satuMuseum(['province' => 'Riau'])->build();
+        $provinsi = 'https://museumsumatera.id/resource/province/riau';
+
+        $this->assertCount(0, $g->all($provinsi, '<http://www.w3.org/2004/02/skos/core#altLabel>'));
     }
 
     public function test_from_files_berkas_tidak_ada_melempar_runtime_exception(): void

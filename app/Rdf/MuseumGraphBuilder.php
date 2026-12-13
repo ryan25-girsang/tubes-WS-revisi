@@ -32,6 +32,8 @@ final class MuseumGraphBuilder
 
     public const RDFS_LABEL = 'http://www.w3.org/2000/01/rdf-schema#label';
 
+    public const SKOS_ALT_LABEL = 'http://www.w3.org/2004/02/skos/core#altLabel';
+
     private const XSD_GYEAR = 'xsd:gYear';
 
     private const XSD_DECIMAL = 'xsd:decimal';
@@ -320,6 +322,10 @@ final class MuseumGraphBuilder
         $this->ditulis[$iri] = true;
         $graph->addResource($iri, self::RDF_TYPE, self::SDP.'Province');
         $this->tambahNama($graph, $iri, Literal::create($nama, 'id'));
+
+        foreach ($this->daftar($this->vocab['provinceAliases'][$nama] ?? null) as $alias) {
+            $this->tambahLiteral($graph, $iri, self::SKOS_ALT_LABEL, $this->literalTeks($alias));
+        }
 
         return $iri;
     }

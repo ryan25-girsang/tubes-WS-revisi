@@ -1,5 +1,13 @@
 {
   "provinces": ["Aceh", "Sumatera Utara", "Sumatera Barat", "Riau", "Kepulauan Riau", "Jambi", "Bengkulu", "Sumatera Selatan", "Bangka Belitung", "Lampung"],
+  "provinceAliases": {
+    "Aceh": ["NAD", "Nanggroe Aceh Darussalam"],
+    "Sumatera Utara": ["Sumut", "Sumatra Utara"],
+    "Sumatera Barat": ["Sumbar", "Sumatra Barat"],
+    "Kepulauan Riau": ["Kepri", "Kep. Riau"],
+    "Sumatera Selatan": ["Sumsel", "Sumatra Selatan"],
+    "Bangka Belitung": ["Babel"]
+  },
   "themes": ["perjuangan", "arkeologi", "etnografi", "seni-budaya", "sains-teknologi", "sejarah-alam"],
   "themeLabels": {
     "perjuangan": "Perjuangan",

@@ -5,15 +5,16 @@
 @prefix geo:  <http://www.w3.org/2003/01/geo/wgs84_pos#> .
 @prefix dcterms: <http://purl.org/dc/terms/> .
 @prefix res:  <https://museumsumatera.id/resource/> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
 
 @prefix : <https://museumsumatera.id/ontology#> .
 
 <https://museumsumatera.id/ontology> a owl:Ontology ;
     rdfs:label "Ontologi Museum Sumatera"@id ;
     rdfs:comment "Ontologi untuk data museum di Pulau Sumatera. Setiap properti punya satu arti; tidak ada properti bermakna ganda."@id ;
-    owl:versionInfo "1.1.0" ;
+    owl:versionInfo "1.2.0" ;
     dcterms:created "2026-02-16"^^xsd:date ;
-    dcterms:modified "2026-02-17"^^xsd:date .
+    dcterms:modified "2026-12-13"^^xsd:date .
 
 # ---------------------------------------------------------------- Kelas
 

@@ -90,7 +90,7 @@ pernah muncul sebagai hasil inferensi.
    php artisan museum:rdf
    ```
 
-   Perintah itu menulis `data/museum-sumatera.ttl` (4713 triple) dan mencetak
+   Perintah itu menulis `data/museum-sumatera.ttl` (4724 triple) dan mencetak
    rekap jumlahnya. Berkas ini **tidak di-commit** — ia ada di `.gitignore`
    karena sepenuhnya turunan dari `data/museums.json` + `data/vocabularies.json`
    dan header-nya memuat timestamp. Jadi di clone baru, berkas ini **belum ada**
@@ -111,7 +111,7 @@ pernah muncul sebagai hasil inferensi.
 ### Kenapa tidak memakai `curl` manual
 
 Mengunggah dengan `curl.exe ... --data-binary "@data/museum-sumatera.ttl"` hanya
-mengirim **data**, bukan ontologi. Hasilnya dataset berisi 4713 triple data tanpa
+mengirim **data**, bukan ontologi. Hasilnya dataset berisi 4724 triple data tanpa
 deklarasi OWL, dan seluruh inferensi (`subClassOf`, `inverseOf`) mati. Karena itu
 pakai `museum:upload`; kalau memang harus manual, kirim **dua** request berurutan:
 ontologi dulu, lalu data.
@@ -160,7 +160,7 @@ Fuseki **tanpa** `--config` memakai database lain daripada Fuseki **dengan**
 
 Jadi saat pertama kali kamu beralih ke `.\jena\start-fuseki.ps1`, `jena/db` bisa
 masih kosong atau baru berisi aksioma ontologi saja. **Total triple akan jauh
-lebih kecil dari 7976, dan `sdp:Museum` tetap 0** - itu bukan tanda konfigurasi
+lebih kecil dari 7987, dan `sdp:Museum` tetap 0** - itu bukan tanda konfigurasi
 salah, hanya datanya belum diunggah ke database yang baru.
 
 Perbaikannya: jalankan `php artisan museum:upload` sekali. Database lama tidak
@@ -192,19 +192,25 @@ data — data hanya menulis subkelas spesifiknya (`sdp:StateMuseum`,
 `sdp:SiteMuseum`, `sdp:PrivateMuseum`). Tanpa reasoner, query `?s a sdp:Museum`
 mengembalikan **0**.
 
-Angka berikut diukur pada Fuseki dengan berkas data 4713 triple yang sama:
+Angka berikut diukur pada Fuseki dengan berkas data 4724 triple yang sama:
 
 | Ontologi | `--config` | total triple | `sdp:Museum` | `sdp:StateMuseum` | `sdp:imageOfMuseum` |
 |---|---|---|---|---|---|
 | terpatch | tidak | 5051 | 0 | 18 | 0 |
-| terpatch | ya | 7976 | 28 | 18 | 75 |
+| terpatch | ya | 7987 | 28 | 18 | 75 |
 | cacat (domain `sdp:imageUrl` dikembalikan) | ya | 8358 | 103 | 18 | 75 |
 
-> Angka 4713 (dulu 4362) naik karena generator kini menulis `rdfs:label` di
+> Angka 4724 (dulu 4362) naik karena generator kini menulis `rdfs:label` di
 > samping `sdp:name` untuk setiap entitas bernama. Lihat
 > [Nama entitas: `rdfs:label` dan `sdp:name`](#nama-entitas-rdfslabel-dan-sdpname).
 > Total triple dengan `--config` diukur pada Fuseki 6.3.0; kolom tanpa
-> `--config` adalah 338 + 4713 tanpa inferensi.
+> `--config` adalah 338 + 4724 tanpa inferensi.
+
+Provinsi membawa `skos:altLabel` untuk nama lain yang lazim dipakai orang
+(NAD, Sumut, Sumbar, Sumsel, Babel, Kepri). Alias ini ditulis generator dari
+`provinceAliases` di `data/vocabularies.json`, memakai namespace `skos:` —
+bukan `sdp:` — sehingga tidak dihitung sebagai properti tak dideklarasikan
+oleh `museum:check` dan tidak menambah triple ontologi.
 
 Bacaan:
 
@@ -218,7 +224,7 @@ Bacaan:
 `sdp:StateMuseum` = **18** di ketiga kondisi, jadi pakai sebagai **kontrol**:
 bila `sdp:StateMuseum` = 18 tetapi `sdp:Museum` = 0, datanya sudah masuk dengan
 benar dan hanya reasoner-nya yang mati. Total triple 5051 juga cocok dengan
-kondisi itu — 338 triple ontologi + 4713 triple data, tanpa tambahan inferensi.
+kondisi itu — 338 triple ontologi + 4724 triple data, tanpa tambahan inferensi.
 
 Kueri pembuktian:
 

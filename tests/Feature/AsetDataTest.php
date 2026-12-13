@@ -144,4 +144,21 @@ class AsetDataTest extends TestCase
             'Daftar verificationStatuses tidak sesuai'
         );
     }
+
+    public function test_alias_provinsi_hanya_menyebut_provinsi_yang_ada(): void
+    {
+        $vocab = json_decode(file_get_contents(config('museum.paths.vocabularies')), true);
+
+        $this->assertArrayHasKey('provinceAliases', $vocab);
+
+        foreach ($vocab['provinceAliases'] as $provinsi => $alias) {
+            $this->assertContains($provinsi, $vocab['provinces'], "Alias untuk provinsi asing: {$provinsi}");
+            $this->assertNotEmpty($alias, "Alias provinsi {$provinsi} kosong");
+
+            foreach ($alias as $satu) {
+                $this->assertIsString($satu);
+                $this->assertNotSame('', trim($satu), "Alias kosong pada {$provinsi}");
+            }
+        }
+    }
 }
