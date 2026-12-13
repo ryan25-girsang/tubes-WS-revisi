@@ -1175,3 +1175,49 @@ footer.wrap {
     line-height: 1.7;
     color: var(--ink-soft);
 }
+
+/* === milik Charles (halaman Peta) === */
+.peta-page h1 { margin-bottom: 0.25rem; }
+.peta-intro { margin: 0 0 1.25rem; max-width: 60ch; color: var(--ink-soft); }
+.peta-intro code, .peta-query pre { font-family: var(--font-mono); }
+.peta-map {
+    height: 70vh;
+    min-height: 360px;
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    background: var(--paper-2);
+    overflow: hidden;
+}
+.peta-note,
+.peta-error {
+    margin: 1rem 0;
+    padding: 0.7rem 1rem;
+    border-radius: var(--radius-sm);
+    background: var(--block);
+    box-shadow: inset 3px 0 0 var(--accent);
+}
+.peta-error { box-shadow: inset 3px 0 0 #e0645c; }
+.peta-count { font-weight: normal; color: var(--ink-soft); }
+.peta-empty { color: var(--ink-soft); }
+.peta-list { list-style: none; padding: 0; margin: 0.75rem 0 1.5rem; columns: 2 20rem; column-gap: 2rem; }
+.peta-list li { break-inside: avoid; padding: 0.5rem 0; border-bottom: 1px solid var(--rule); }
+.peta-kota { margin-left: 0.5rem; color: var(--ink-soft); }
+.peta-koordinat { display: block; font-size: 0.8rem; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+.peta-pin {
+    width: 18px;
+    height: 18px;
+    box-sizing: border-box;
+    border-radius: 50%;
+    background: var(--accent);
+    border: 3px solid var(--paper);
+    box-shadow: 0 0 0 1px var(--accent-deep), 0 2px 6px rgba(0, 0, 0, 0.5);
+}
+.peta-map .leaflet-popup-content-wrapper,
+.peta-map .leaflet-popup-tip { background: var(--paper-2); color: var(--ink); box-shadow: var(--shadow-lift); }
+.peta-popup strong { display: block; }
+.peta-map .peta-popup a { display: inline-block; margin-top: 0.35rem; color: var(--accent); }
+.peta-query { margin: 1.5rem 0; }
+.peta-query summary { cursor: pointer; }
+.peta-query pre { overflow-x: auto; padding: 0.85rem 1rem; margin: 0.75rem 0; border-radius: var(--radius-sm); background: var(--paper-2); box-shadow: var(--shadow); font-size: 0.85rem; }
+.peta-query p { color: var(--ink-soft); }
+/* === akhir milik Charles === */
