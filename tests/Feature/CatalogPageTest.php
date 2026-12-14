@@ -290,4 +290,13 @@ class CatalogPageTest extends TestCase
             ->assertSee('class="search-box"', false)
             ->assertSee('action="/katalog"', false);
     }
+
+    public function test_navbar_tidak_menautkan_halaman_cari_yang_sudah_dibuang(): void
+    {
+        $this->fuseki($this->museumBertemaDua());
+
+        $this->get('/katalog')
+            ->assertOk()
+            ->assertDontSee('href="/cari"', false);
+    }
 }

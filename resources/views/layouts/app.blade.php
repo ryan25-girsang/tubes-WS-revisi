@@ -25,7 +25,6 @@
             <div class="site-links">
                 <a href="/" @if (request()->is('/')) class="is-active" aria-current="page" @endif>Beranda</a>
                 <a href="/katalog" @if (request()->is('katalog*')) class="is-active" aria-current="page" @endif>Katalog</a>
-                <a href="/cari" @if (request()->is('cari*')) class="is-active" aria-current="page" @endif>Cari</a>
                 <a href="/tanya" @if (request()->is('tanya*')) class="is-active" aria-current="page" @endif>Tanya</a>
                 <a href="/peta" @if (request()->is('peta*')) class="is-active" aria-current="page" @endif>Peta</a>
             </div>
