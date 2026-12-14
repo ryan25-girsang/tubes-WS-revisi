@@ -10,13 +10,13 @@ use App\Services\FusekiClient;
  * Satu query mengambil semua museum beserta atribut kartunya, lalu hasilnya
  * dikelompokkan per museum di PHP. Pengelompokan itu wajib: satu museum bisa
  * punya dua tema, sehingga `?tema` keluar sebagai dua baris. `SELECT DISTINCT`
- * tidak menolong karena barisnya memang berbeda di kolom tema — tanpa
+ * tidak menolong karena barisnya memang berbeda di kolom tema â€” tanpa
  * pengelompokan, museum bertema ganda muncul dua kali sebagai kartu.
  *
  * Catatan penting soal `?deskripsi`, `?alamat`, dan `?sejarah`: variabel itu
- * **wajib** ada di `WHERE` karena `PencarianGraf` mencocokkan kata kunci ke
- * kolom-kolom itu. Bila variabelnya tidak terikat, `FILTER` tidak error tetapi
- * hasilnya hilang diam-diam — mencari "naskah" menghasilkan nol museum padahal
+ * **wajib** ada di `WHERE` karena `SearchFilter` (milik Ryan F) mencocokkan kata
+ * kunci ke kolom-kolom itu. Bila variabelnya tidak terikat, `FILTER` tidak error tetapi
+ * hasilnya hilang diam-diam â€” mencari "naskah" menghasilkan nol museum padahal
  * ada empat yang cocok. Ketiganya hanya dipakai untuk pencarian dan tidak pernah
  * ditampilkan di kartu.
  */
@@ -26,28 +26,10 @@ class CatalogQueries
 PREFIX sdp:  <https://museumsumatera.id/ontology#>
 PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
 PREFIX xsd:  <http://www.w3.org/2001/XMLSchema#>
-PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
 SPARQL;
 
     /** Batas jumlah museum yang ditampilkan, supaya satu halaman tetap wajar. */
     public const BATAS = 60;
-
-    private const RES = 'https://museumsumatera.id/resource/museum/';
-
-    /**
-     * Sumber "alasan cocok" yang ditampilkan di kartu hasil. `jalur` menghubungkan
-     * museum ke node, `properti` adalah teks yang enak dibaca pembaca. Urutan di
-     * sini adalah urutan prioritas saat satu museum cocok di beberapa tempat.
-     *
-     * @var array<int, array{jenis: string, jalur: string, properti: string}>
-     */
-    private const ALASAN = [
-        ['jenis' => 'benda pameran', 'jalur' => 'sdp:hasExhibit', 'properti' => 'sdp:exhibitTitle'],
-        ['jenis' => 'kategori koleksi', 'jalur' => 'sdp:hasCollection', 'properti' => 'sdp:collectionCategory'],
-        ['jenis' => 'fasilitas', 'jalur' => 'sdp:hasFacility', 'properti' => 'sdp:facilityName'],
-        ['jenis' => 'foto', 'jalur' => 'sdp:hasImage', 'properti' => 'sdp:imageTitle'],
-        ['jenis' => 'bab', 'jalur' => 'sdp:chapter', 'properti' => 'sdp:chapterTitle'],
-    ];
 
     public function __construct(private FusekiClient $fuseki) {}
 
@@ -118,12 +100,10 @@ SPARQL;
 
         $kondisi = '';
 
-        // Pencarian kata kunci. PencarianGraf mengembalikan potongan FILTER siap
-        // tempel, atau string kosong bila kata kuncinya kosong. Ia mencakup kolom
-        // museum sekaligus isi benda pameran, koleksi, fasilitas, foto, bab, dan
-        // alias provinsi.
+        // Pencarian kata kunci memakai SearchFilter milik Ryan F: potongan FILTER
+        // siap tempel, atau string kosong bila kata kuncinya kosong.
         if (is_string($q) && $q !== '') {
-            $kondisi .= PencarianGraf::filter($q);
+            $kondisi .= SearchFilter::contains($q);
         }
 
         $provinsi = $this->teks($filter['province'] ?? null);
@@ -166,7 +146,7 @@ WHERE {
              BIND(xsd:integer(STR(?tahunLiteral)) AS ?tahun) }
   OPTIONAL { ?museum sdp:verificationStatus ?verifikasi . }
 
-  # WAJIB: dipakai PencarianGraf untuk mencocokkan kata kunci. Jangan dihapus,
+  # WAJIB: dipakai SearchFilter untuk mencocokkan kata kunci. Jangan dihapus,
   # dan jangan ditampilkan di kartu.
   OPTIONAL { ?museum sdp:description ?deskripsi . }
   OPTIONAL { ?museum sdp:address ?alamat . }
@@ -231,179 +211,6 @@ SELECT ?jenis ?nilai WHERE {
   { ?museum a sdp:Museum ; sdp:hasEra ?n . ?n rdfs:label ?nilai . BIND("era" AS ?jenis) }
 }
 ORDER BY ?jenis ?nilai';
-    }
-
-    /**
-     * Kata kunci yang bisa dicoba pembaca, diambil dari graf.
-     *
-     * Dipakai sebagai chip saran saat kotak cari masih kosong, dan sebagai
-     * "mungkin maksud Anda" saat hasil pencarian nol. Nilainya berasal dari kota,
-     * provinsi, tema, dan era yang benar-benar punya museum, jadi tidak mungkin
-     * menyarankan kata yang tidak menghasilkan apa pun.
-     *
-     * @return array<int, string>
-     */
-    public function saran(int $batas = 12): array
-    {
-        $batas = max(1, min(50, $batas));
-
-        $baris = $this->fuseki->query($this->saranQuery());
-
-        $saran = [];
-        foreach ($baris as $r) {
-            $nilai = $r['nilai'] ?? '';
-
-            if ($nilai === '' || $nilai === null) {
-                continue;
-            }
-
-            $saran[] = $nilai;
-        }
-
-        $saran = array_values(array_unique($saran));
-        sort($saran);
-
-        return array_slice($saran, 0, $batas);
-    }
-
-    public function saranQuery(): string
-    {
-        return self::PREFIX.'
-
-SELECT DISTINCT ?nilai WHERE {
-  { ?museum a sdp:Museum ; sdp:locatedInCity ?n . ?n rdfs:label ?nilai . }
-  UNION
-  { ?museum a sdp:Museum ; sdp:locatedInProvince ?n . ?n rdfs:label ?nilai . }
-  UNION
-  { ?museum a sdp:Museum ; sdp:hasTheme ?n . ?n rdfs:label ?nilai . }
-  UNION
-  { ?museum a sdp:Museum ; sdp:hasEra ?n . ?n rdfs:label ?nilai . }
-}
-ORDER BY ?nilai';
-    }
-
-    /**
-     * Query ringan yang menjelaskan kenapa museum-museum ini cocok: satu baris per
-     * jenis node yang teksnya memuat kata kunci. Hanya dipanggil bila hasil
-     * pencarian tidak kosong, supaya halaman tanpa hasil tidak menambah query.
-     *
-     * @param  array<int, string>  $slug
-     */
-    public function petunjukCocokQuery(array $slug, ?string $q): string
-    {
-        $kata = SearchFilter::bersihkan($q);
-
-        if ($kata === '') {
-            return '';
-        }
-
-        $nilai = mb_strtolower($kata, 'UTF-8');
-
-        $pola = null;
-        if (mb_strlen($nilai, 'UTF-8') >= SearchFilter::MIN_TOLERAN) {
-            $pola = SearchFilter::pola($nilai);
-            if ($pola === '') {
-                $pola = null;
-            }
-        }
-
-        $bersih = [];
-        foreach ($slug as $satu) {
-            if (is_string($satu) && preg_match('/^[a-z0-9-]+$/', $satu) === 1) {
-                $bersih[] = $satu;
-            }
-        }
-
-        $bersih = array_values(array_unique($bersih));
-        if ($bersih === []) {
-            return '';
-        }
-
-        $values = array_map(fn (string $s): string => '<'.self::RES.$s.'>', $bersih);
-
-        $cabang = [];
-        foreach (self::ALASAN as $alasan) {
-            $cabang[] = '  { ?museum '.$alasan['jalur'].' ?node . ?node '.$alasan['properti'].' ?teks . '
-                .'BIND("'.$alasan['jenis'].'" AS ?jenis)'
-                ."\n    FILTER(".PencarianGraf::cocokTeks('STR(?teks)', $nilai, $pola).') }';
-        }
-
-        return self::PREFIX.'
-
-SELECT ?museum ?jenis ?teks WHERE {
-  VALUES ?museum { '.implode(' ', $values).' }
-'.implode("\n  UNION\n", $cabang).'
-}
-ORDER BY ?museum ?jenis ?teks';
-    }
-
-    /**
-     * Alasan cocok per slug museum, maksimal dua dan urut prioritas.
-     *
-     * @param  array<int, array{slug: string}>  $museum
-     * @return array<string, array<int, array{jenis: string, teks: string}>>
-     */
-    public function petunjukCocok(array $museum, ?string $q): array
-    {
-        if ($museum === []) {
-            return [];
-        }
-
-        $slug = [];
-        foreach ($museum as $satu) {
-            $nilai = $satu['slug'] ?? null;
-            if (is_string($nilai) && $nilai !== '') {
-                $slug[] = $nilai;
-            }
-        }
-
-        $query = $this->petunjukCocokQuery($slug, $q);
-        if ($query === '') {
-            return [];
-        }
-
-        $urutan = array_column(self::ALASAN, 'jenis');
-        $hasil = [];
-
-        foreach ($this->fuseki->query($query) as $r) {
-            $iri = $r['museum'] ?? '';
-            $potong = strrpos($iri, '/');
-            $satu = $potong === false ? '' : substr($iri, $potong + 1);
-
-            $jenis = $r['jenis'] ?? '';
-            $teks = $r['teks'] ?? '';
-
-            if ($satu === '' || $teks === '' || $teks === null) {
-                continue;
-            }
-
-            if (! in_array($jenis, $urutan, true)) {
-                continue;
-            }
-
-            $hasil[$satu] ??= [];
-
-            // Satu jenis cukup sekali per museum; baris lain hanya variasi teks.
-            foreach ($hasil[$satu] as $ada) {
-                if ($ada['jenis'] === $jenis) {
-                    continue 2;
-                }
-            }
-
-            $hasil[$satu][] = ['jenis' => $jenis, 'teks' => $teks];
-        }
-
-        foreach ($hasil as $satu => $daftar) {
-            usort(
-                $daftar,
-                fn (array $a, array $b): int => array_search($a['jenis'], $urutan, true)
-                    <=> array_search($b['jenis'], $urutan, true),
-            );
-
-            $hasil[$satu] = array_slice($daftar, 0, 2);
-        }
-
-        return $hasil;
     }
 
     /**

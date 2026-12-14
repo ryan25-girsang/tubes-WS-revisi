@@ -174,51 +174,19 @@ class CatalogQueriesTest extends TestCase
         $queries->catalog([]);
     }
 
-    public function test_saran_mengambil_kata_kunci_dari_graf(): void
+    public function test_kata_kunci_memakai_search_filter_bukan_pencarian_graf(): void
     {
-        Http::preventStrayRequests();
-        Http::fake([
-            'fuseki.test/*' => Http::response([
-                'head' => ['vars' => ['nilai']],
-                'results' => ['bindings' => [
-                    ['nilai' => ['type' => 'literal', 'value' => 'Etnografi']],
-                    ['nilai' => ['type' => 'literal', 'value' => 'Aceh']],
-                    ['nilai' => ['type' => 'literal', 'value' => 'Etnografi']],
-                ]],
-            ]),
-        ]);
+        $q = $this->queries()->catalogQuery(['q' => 'naskah']);
 
-        $saran = $this->queries()->saran();
-
-        $this->assertSame(['Aceh', 'Etnografi'], $saran);
+        // SearchFilter milik Ryan F tetap menjadi satu-satunya pencocok kata kunci.
+        $this->assertStringContainsString('CONTAINS(LCASE(STR(?nama)), "naskah")', $q);
+        // Pencarian menyeluruh lewat EXISTS milik PencarianGraf sudah tidak dipakai.
+        $this->assertStringNotContainsString('EXISTS', $q);
     }
 
-    public function test_saran_dibatasi_dan_mengabaikan_nilai_kosong(): void
+    public function test_saran_tidak_ada_lagi(): void
     {
-        $baris = [];
-        foreach (['a', 'b', 'c', 'd', ''] as $nilai) {
-            $baris[] = ['nilai' => ['type' => 'literal', 'value' => $nilai]];
-        }
-
-        Http::preventStrayRequests();
-        Http::fake(['fuseki.test/*' => Http::response([
-            'head' => ['vars' => ['nilai']],
-            'results' => ['bindings' => $baris],
-        ])]);
-
-        $saran = $this->queries()->saran(2);
-
-        $this->assertCount(2, $saran);
-        $this->assertSame(['a', 'b'], $saran);
-    }
-
-    public function test_query_saran_menyebut_kota_provinsi_tema_dan_era(): void
-    {
-        $q = $this->queries()->saranQuery();
-
-        foreach (['locatedInCity', 'locatedInProvince', 'hasTheme', 'hasEra'] as $properti) {
-            $this->assertStringContainsString($properti, $q);
-        }
-        $this->assertStringContainsString('UNION', $q);
+        $this->assertFalse(method_exists($this->queries(), 'saran'));
+        $this->assertFalse(method_exists($this->queries(), 'petunjukCocok'));
     }
 }
