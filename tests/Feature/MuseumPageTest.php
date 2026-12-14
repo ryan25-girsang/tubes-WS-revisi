@@ -127,14 +127,19 @@ class MuseumPageTest extends TestCase
             ->assertSee('https://commons.example/foto', false);
     }
 
-    public function test_peta_mini_menampilkan_titik_museum_ini(): void
+    public function test_bagian_lokasi_menampilkan_alamat_koordinat_dan_tautan_peta(): void
     {
         $this->fuseki($this->museumAceh());
 
         $this->get('/museum/museum-negeri-aceh')
             ->assertOk()
-            ->assertSee('peta-svg', false)
-            ->assertSee('is-sorot', false);
+            ->assertSee('Lokasi')
+            ->assertSee('Jl. Uji')
+            ->assertSee('5.5483')
+            ->assertSee('95.3238')
+            ->assertSee('href="/peta"', false)
+            // Peta SVG sudah dibuang; partial itu tidak boleh dipanggil lagi.
+            ->assertDontSee('peta-svg', false);
     }
 
     public function test_bagian_fasilitas_tidak_tampil_bila_kosong(): void

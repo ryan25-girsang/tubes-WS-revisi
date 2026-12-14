@@ -276,34 +276,21 @@
             </section>
         @endif
 
-        {{-- 10. Lokasi: peta mini memakai partial yang sama dengan /peta --}}
-        @if ($museum['lat'] !== null && $museum['lon'] !== null)
+        {{-- 10. Lokasi. Halaman /peta digambar oleh MapController dan tidak membaca
+             query string, jadi tautannya polos: jangan menjanjikan filter yang
+             tidak ada. --}}
+        @if ($museum['alamat'] !== null || ($museum['lat'] !== null && $museum['lon'] !== null))
             <section class="museum-section">
                 <div class="section-head-inline">
                     <h2>Lokasi</h2>
-                    <a class="section-link" href="/peta?province={{ urlencode((string) $museum['provinsi']) }}">Lihat di peta →</a>
-                </div>
-
-                <div class="museum-peta-mini">
-                    @include('partials.peta-svg', [
-                        'titik' => [[
-                            'slug' => $museum['slug'],
-                            'nama' => $museum['nama'],
-                            'kota' => (string) $museum['kota'],
-                            'provinsi' => (string) $museum['provinsi'],
-                            'tema' => $museum['tema'],
-                            'bab' => $museum['bab'],
-                            'lat' => (float) $museum['lat'],
-                            'lon' => (float) $museum['lon'],
-                        ]],
-                        'sorot' => $museum['slug'],
-                        'kecil' => true,
-                    ])
+                    <a class="section-link" href="/peta">Lihat di peta →</a>
                 </div>
 
                 <p class="section-sub">
-                    {{ $museum['alamat'] ?: 'Alamat tidak tercatat' }} ·
-                    {{ number_format((float) $museum['lat'], 4) }}, {{ number_format((float) $museum['lon'], 4) }}
+                    {{ $museum['alamat'] ?: 'Alamat tidak tercatat' }}
+                    @if ($museum['lat'] !== null && $museum['lon'] !== null)
+                        · {{ number_format((float) $museum['lat'], 4) }}, {{ number_format((float) $museum['lon'], 4) }}
+                    @endif
                 </p>
             </section>
         @endif
