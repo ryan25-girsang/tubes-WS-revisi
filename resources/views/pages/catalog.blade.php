@@ -34,9 +34,9 @@
                 yang lolos filter, bukan salinan data yang disimpan di aplikasi.
             </p>
 
-            {{-- Kotak pencarian milik Ryan F. Nama partial dan variabelnya persis
-                 seperti yang diminta; `q` kosong otomatis jadi string kosong. --}}
-            @include('partials.search-box', ['q' => $q ?? '', 'action' => '/cari'])
+            {{-- Kotak pencarian milik Ryan F. Hasilnya tampil di halaman ini juga,
+                 jadi form mengarah ke /katalog. `q` kosong otomatis jadi string kosong. --}}
+            @include('partials.search-box', ['q' => $q ?? '', 'action' => '/katalog'])
 
             @if ($filter['q'] !== null)
                 <p class="catalog-result">

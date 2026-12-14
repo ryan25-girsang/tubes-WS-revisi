@@ -1,8 +1,8 @@
 @php
     $q = $q ?? '';
     // Halaman pemanggil boleh mengarahkan form ke dirinya sendiri. Default ke
-    // /cari, karena di situlah hasil pencarian ditampilkan lengkap.
-    $action = $action ?? '/cari';
+    // /katalog, karena di situlah hasil pencarian ditampilkan.
+    $action = $action ?? '/katalog';
 @endphp
 
 <form method="GET" action="{{ $action }}" class="search-box" role="search">

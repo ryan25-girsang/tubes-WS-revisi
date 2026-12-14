@@ -143,14 +143,15 @@ class CatalogPageTest extends TestCase
         });
     }
 
-    public function test_kotak_cari_katalog_mengarah_ke_halaman_cari(): void
+    public function test_kotak_cari_katalog_mengarah_ke_katalog(): void
     {
         $this->fuseki($this->museumBertemaDua());
 
         $this->get('/katalog')
             ->assertOk()
             ->assertSee('class="search-box"', false)
-            ->assertSee('action="/cari"', false);
+            ->assertSee('action="/katalog"', false)
+            ->assertDontSee('action="/cari"', false);
     }
 
     public function test_filter_provinsi_dan_bab_masuk_ke_query(): void
@@ -278,5 +279,15 @@ class CatalogPageTest extends TestCase
             ->assertOk()
             ->assertDontSee('FusekiException')
             ->assertSee('tidak dapat dihubungi');
+    }
+
+    public function test_beranda_memakai_kotak_cari_ke_katalog(): void
+    {
+        $this->fuseki($this->museumBertemaDua());
+
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('class="search-box"', false)
+            ->assertSee('action="/katalog"', false);
     }
 }
