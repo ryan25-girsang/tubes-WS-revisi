@@ -1,6 +1,6 @@
 <?php
 
-use App\Http\Controllers\PetaController;
+use App\Http\Controllers\MapController;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/peta', [PetaController::class, 'index'])->name('peta.index');
+Route::get('/peta', [MapController::class, 'index'])->name('peta');

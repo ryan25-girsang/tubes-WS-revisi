@@ -1176,6 +1176,317 @@ footer.wrap {
     color: var(--ink-soft);
 }
 
+/* === milik Charles (halaman Peta) === */
+.peta-page h1 { margin-bottom: 0.25rem; }
+.peta-intro { margin: 0 0 1.25rem; max-width: 60ch; color: var(--ink-soft); }
+.peta-intro code, .peta-query pre { font-family: var(--font-mono); }
+.peta-map {
+    height: 70vh;
+    min-height: 360px;
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    background: var(--paper-2);
+    overflow: hidden;
+}
+.peta-note,
+.peta-error {
+    margin: 1rem 0;
+    padding: 0.7rem 1rem;
+    border-radius: var(--radius-sm);
+    background: var(--block);
+    box-shadow: inset 3px 0 0 var(--accent);
+}
+.peta-error { box-shadow: inset 3px 0 0 #e0645c; }
+.peta-count { font-weight: normal; color: var(--ink-soft); }
+.peta-empty { color: var(--ink-soft); }
+.peta-list { list-style: none; padding: 0; margin: 0.75rem 0 1.5rem; columns: 2 20rem; column-gap: 2rem; }
+.peta-list li { break-inside: avoid; padding: 0.5rem 0; border-bottom: 1px solid var(--rule); }
+.peta-kota { margin-left: 0.5rem; color: var(--ink-soft); }
+.peta-koordinat { display: block; font-size: 0.8rem; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+.peta-pin {
+    width: 18px;
+    height: 18px;
+    box-sizing: border-box;
+    border-radius: 50%;
+    background: var(--accent);
+    border: 3px solid var(--paper);
+    box-shadow: 0 0 0 1px var(--accent-deep), 0 2px 6px rgba(0, 0, 0, 0.5);
+}
+.peta-map .leaflet-popup-content-wrapper,
+.peta-map .leaflet-popup-tip { background: var(--paper-2); color: var(--ink); box-shadow: var(--shadow-lift); }
+.peta-popup strong { display: block; }
+.peta-map .peta-popup a { display: inline-block; margin-top: 0.35rem; color: var(--accent); }
+.peta-query { margin: 1.5rem 0; }
+.peta-query summary { cursor: pointer; }
+.peta-query pre { overflow-x: auto; padding: 0.85rem 1rem; margin: 0.75rem 0; border-radius: var(--radius-sm); background: var(--paper-2); box-shadow: var(--shadow); font-size: 0.85rem; }
+.peta-query p { color: var(--ink-soft); }
+/* === akhir milik Charles === */
+
+/* === milik Ryan D (halaman Tanya) === */
+
+.tanya-pembuka {
+    padding-block: 3.5rem 0;
+    max-width: 44rem;
+}
+
+.tanya-pembuka .label,
+.tanya-form .label,
+.tanya-contoh .label,
+.tanya-hasil .label,
+.tanya-sumber-label {
+    display: block;
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+}
+
+.tanya-pembuka h1 {
+    margin: 0.6rem 0 0;
+    font-size: clamp(1.75rem, 3.4vw, 2.5rem);
+    letter-spacing: -0.035em;
+}
+
+.tanya-pembuka .lede {
+    margin: 1rem 0 0;
+    font-size: 0.9375rem;
+    line-height: 1.7;
+    color: var(--ink-soft);
+}
+
+.rule {
+    border: 0;
+    height: 1px;
+    margin: 1.75rem 0;
+    background: var(--rule);
+}
+
+.tanya-form .label {
+    margin-bottom: 0.5rem;
+}
+
+.tanya-form-baris {
+    display: flex;
+    gap: 0.6rem;
+}
+
+.tanya-form-baris input {
+    flex: 1;
+    min-width: 0;
+    padding: 0.7rem 1rem;
+    font-family: var(--font-sans);
+    font-size: 0.9375rem;
+    color: var(--ink);
+    background: var(--paper-2);
+    border-radius: var(--radius-sm);
+    box-shadow: inset 0 0 0 1px var(--rule);
+    border: 0;
+}
+
+.tanya-form-baris input::placeholder {
+    color: var(--ink-soft);
+}
+
+.tanya-form-baris input:focus-visible {
+    outline: none;
+    box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.tanya-form-baris button {
+    border: 0;
+    background: var(--accent);
+    color: var(--on-accent);
+    font-family: var(--font-sans);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    padding: 0.7rem 1.3rem;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: transform 200ms ease, background 200ms ease;
+}
+
+.tanya-form-baris button:hover {
+    transform: translateY(-1px);
+    background: var(--accent-deep);
+}
+
+.tanya-form-baris button:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+}
+
+.tanya-contoh {
+    margin-top: 1.25rem;
+}
+
+.tanya-contoh .label {
+    margin-bottom: 0.6rem;
+}
+
+.tanya-contoh ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+/* Pill contoh pertanyaan: lebih besar dari .chip dan seluruh pilnya bisa diklik. */
+.tanya-contoh a {
+    display: inline-block;
+    padding: 0.45rem 0.9rem;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.05);
+    box-shadow: inset 0 0 0 1px var(--rule);
+    font-size: 0.8125rem;
+    color: var(--ink);
+    text-decoration: none;
+    transition: box-shadow 200ms ease, color 200ms ease, transform 200ms ease;
+}
+
+.tanya-contoh a:hover {
+    box-shadow: inset 0 0 0 1px var(--accent);
+    color: var(--accent);
+    transform: translateY(-1px);
+}
+
+.tanya-contoh a:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+}
+
+.tanya-hasil {
+    margin-top: 2.25rem;
+    padding: 1.5rem 1.6rem 1.6rem;
+    border-radius: var(--radius);
+    background: var(--paper-2);
+    box-shadow: var(--shadow);
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+}
+
+.tanya-jawaban {
+    margin-top: 0.6rem;
+    font-size: 1.0625rem;
+    line-height: 1.65;
+}
+
+/* Tabel hasil: kolom IRI memakai mono kecil agar tidak mendominasi baris. */
+.tanya-tabel-bungkus {
+    overflow-x: auto;
+}
+
+.tanya-tabel {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.875rem;
+}
+
+.tanya-tabel th {
+    text-align: left;
+    padding: 0.5rem 0.9rem;
+    font-size: 0.625rem;
+    font-weight: 600;
+    letter-spacing: 0.11em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+    border-bottom: 1px solid var(--rule);
+    white-space: nowrap;
+}
+
+.tanya-tabel td {
+    padding: 0.6rem 0.9rem;
+    border-bottom: 1px solid var(--rule);
+    vertical-align: top;
+}
+
+.tanya-tabel tbody tr:last-child td {
+    border-bottom: 0;
+}
+
+.tanya-tabel td:first-child {
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    color: var(--ink-soft);
+    word-break: break-all;
+}
+
+.tanya-catatan {
+    margin: 0;
+    font-size: 0.75rem;
+    color: var(--ink-soft);
+}
+
+.tanya-sumber {
+    margin: 0.6rem 0 0;
+    padding-left: 1.1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    color: var(--ink-soft);
+}
+
+.tanya-penjagaan {
+    margin-top: 2.75rem;
+    max-width: 44rem;
+}
+
+.tanya-penjagaan h2 {
+    font-size: 1.3125rem;
+    letter-spacing: -0.03em;
+}
+
+.tanya-penjagaan ol {
+    margin: 1rem 0 0;
+    padding-left: 1.4rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+    font-size: 0.875rem;
+    line-height: 1.65;
+    color: var(--ink-soft);
+}
+
+.tanya-penjagaan ol li::marker {
+    color: var(--accent);
+    font-weight: 600;
+}
+
+.tanya-penjagaan strong {
+    color: var(--ink);
+}
+
+.tanya-penjagaan code {
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
+    background: var(--paper-2);
+    padding: 0.1rem 0.4rem;
+    border-radius: 6px;
+    box-shadow: inset 0 0 0 1px var(--rule);
+}
+
+.tanya-penjagaan .tanya-catatan {
+    margin-top: 1rem;
+}
+
+@media (max-width: 700px) {
+    .tanya-form-baris {
+        flex-direction: column;
+    }
+
+    .tanya-form-baris button {
+        align-self: flex-start;
+    }
+}
+
+/* === akhir milik Ryan D === */
+
+/* === milik Ryan F (katalog, museum, ringkasan) === */
 /* === Halaman Katalog === */
 
 .catalog-head {
@@ -1185,10 +1496,6 @@ footer.wrap {
 
 .catalog-eyebrow {
     margin: 0;
-    font-size: 0.6875rem;
-    font-weight: 600;
-    letter-spacing: 0.16em;
-    text-transform: uppercase;
     color: var(--accent);
 }
 
@@ -1339,7 +1646,7 @@ footer.wrap {
 }
 
 .catalog-meta span + span::before {
-    content: "· ";
+    content: "Â· ";
     color: var(--accent);
 }
 
@@ -1362,7 +1669,6 @@ footer.wrap {
 .catalog-empty p {
     margin: 0.6rem 0 0;
     font-size: 0.875rem;
-    line-height: 1.7;
     color: var(--ink-soft);
 }
 
@@ -1374,195 +1680,6 @@ footer.wrap {
 
 .catalog-empty a:hover {
     color: var(--accent-deep);
-}
-
-/* === Peta === */
-
-.peta-bungkus {
-    grid-column: span 6;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 1rem;
-    margin-top: 1.5rem;
-}
-
-@media (min-width: 960px) {
-    .peta-bungkus {
-        grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
-        align-items: start;
-    }
-}
-
-.peta-kanvas {
-    background: var(--paper-2);
-    border-radius: var(--radius-sm);
-    box-shadow: var(--shadow);
-    padding: 1rem;
-}
-
-.peta-svg {
-    display: block;
-    width: 100%;
-    height: auto;
-}
-
-.peta-darat {
-    fill: #2b2932;
-    stroke: #3d3a46;
-    stroke-width: 1.5;
-}
-
-.peta-titik circle {
-    fill: var(--accent);
-    stroke: var(--paper);
-    stroke-width: 2;
-    transition: fill 160ms ease;
-}
-
-.peta-titik text {
-    fill: var(--ink-soft);
-    font-size: 13px;
-    font-family: var(--font-sans);
-}
-
-.peta-titik:hover circle,
-.peta-titik:focus-visible circle {
-    fill: var(--on-dark);
-}
-
-.peta-titik:hover text {
-    fill: var(--ink);
-}
-
-.peta-titik.is-sorot circle {
-    fill: var(--on-dark);
-}
-
-.peta-titik:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
-}
-
-.peta-svg.is-kecil .peta-titik circle {
-    fill: var(--on-dark);
-}
-
-/* --- Daftar museum di samping peta --- */
-
-.peta-daftar {
-    background: var(--paper-2);
-    border-radius: var(--radius-sm);
-    box-shadow: var(--shadow);
-    padding: 1.1rem 1.2rem;
-    max-height: 42rem;
-    overflow-y: auto;
-}
-
-.peta-daftar-judul {
-    margin: 0 0 0.75rem;
-    font-size: 0.625rem;
-    font-weight: 600;
-    letter-spacing: 0.11em;
-    text-transform: uppercase;
-    color: var(--accent);
-}
-
-.peta-daftar ul {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 0.15rem;
-}
-
-.peta-daftar a {
-    display: flex;
-    flex-direction: column;
-    gap: 0.1rem;
-    padding: 0.55rem 0.6rem;
-    border-radius: 10px;
-    text-decoration: none;
-    transition: background 160ms ease;
-}
-
-.peta-daftar a:hover {
-    background: var(--block);
-}
-
-.peta-daftar a:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
-}
-
-.peta-daftar-nama {
-    font-size: 0.875rem;
-    font-weight: 600;
-    letter-spacing: -0.02em;
-}
-
-.peta-daftar-lokasi {
-    font-size: 0.75rem;
-    color: var(--ink-soft);
-}
-
-.peta-daftar-koordinat {
-    font-family: var(--font-mono);
-    font-size: 0.6875rem;
-    color: var(--ink-soft);
-    opacity: 0.7;
-}
-
-.museum-peta-mini {
-    max-width: 22rem;
-    background: var(--paper-2);
-    border-radius: var(--radius-sm);
-    box-shadow: var(--shadow);
-    padding: 0.75rem;
-}
-
-/* === Pencarian === */
-
-.cari-saran {
-    margin-top: 1.25rem;
-}
-
-.cari-saran-judul {
-    margin: 0 0 0.55rem;
-    font-size: 0.5625rem;
-    font-weight: 600;
-    letter-spacing: 0.11em;
-    text-transform: uppercase;
-    color: var(--ink-soft);
-}
-
-.cari-saran ul,
-.cari-saran-daftar {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.45rem;
-}
-
-.cari-saran a,
-.cari-saran-daftar a {
-    display: inline-block;
-    padding: 0.4rem 0.85rem;
-    font-size: 0.8125rem;
-    color: var(--ink);
-    background: var(--paper-2);
-    border-radius: 999px;
-    box-shadow: var(--shadow);
-    text-decoration: none;
-    transition: background 160ms ease, color 160ms ease;
-}
-
-.cari-saran a:hover,
-.cari-saran-daftar a:hover {
-    background: var(--accent);
-    color: var(--on-accent);
 }
 
 /* Penanda hasil: aksen di atas tinta gelap supaya tetap terbaca. */
@@ -1666,18 +1783,3 @@ mark {
     border-radius: 999px;
     box-shadow: var(--shadow);
 }
-
-.cari-alasan {
-    margin: 0.35rem 0 0;
-    font-size: 0.75rem;
-    color: var(--ink-soft);
-}
-
-.cari-alasan strong {
-    color: var(--accent);
-}
-
-.cari-alasan-pisah {
-    margin: 0 0.35rem;
-}
-
