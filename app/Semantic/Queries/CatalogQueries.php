@@ -10,13 +10,13 @@ use App\Services\FusekiClient;
  * Satu query mengambil semua museum beserta atribut kartunya, lalu hasilnya
  * dikelompokkan per museum di PHP. Pengelompokan itu wajib: satu museum bisa
  * punya dua tema, sehingga `?tema` keluar sebagai dua baris. `SELECT DISTINCT`
- * tidak menolong karena barisnya memang berbeda di kolom tema â€” tanpa
+ * tidak menolong karena barisnya memang berbeda di kolom tema — tanpa
  * pengelompokan, museum bertema ganda muncul dua kali sebagai kartu.
  *
  * Catatan penting soal `?deskripsi`, `?alamat`, dan `?sejarah`: variabel itu
  * **wajib** ada di `WHERE` karena `SearchFilter` (milik Ryan F) mencocokkan kata
  * kunci ke kolom-kolom itu. Bila variabelnya tidak terikat, `FILTER` tidak error tetapi
- * hasilnya hilang diam-diam â€” mencari "naskah" menghasilkan nol museum padahal
+ * hasilnya hilang diam-diam — mencari "naskah" menghasilkan nol museum padahal
  * ada empat yang cocok. Ketiganya hanya dipakai untuk pencarian dan tidak pernah
  * ditampilkan di kartu.
  */
