@@ -6,41 +6,79 @@
     <section class="peta-page">
         <h1>Peta Museum Sumatera</h1>
         <p class="peta-intro">
-            Setiap pin adalah satu museum. Letaknya dibaca dari graf pengetahuan lewat
-            <code>sdp:latitude</code> dan <code>sdp:longitude</code>, bukan dari daftar koordinat di kode.
+            Setiap titik di peta adalah satu museum. Klik titiknya untuk melihat nama dan
+            tautan ke halaman museum, atau pilih dari daftar di bawah. Museum yang lokasinya
+            belum tercatat tidak muncul di peta.
         </p>
 
         @if ($error)
             <p class="peta-error" role="alert">{{ $error }}</p>
         @else
+            {{-- Filter provinsi: form GET biasa, tanpa JavaScript. Pilihannya dari graf. --}}
+            <form class="peta-filter" method="GET" action="/peta" role="group" aria-label="Saring peta menurut provinsi">
+                <div class="peta-filter-field">
+                    <label for="filter-provinsi">Provinsi</label>
+                    <select id="filter-provinsi" name="provinsi">
+                        <option value="">Semua provinsi</option>
+                        @foreach ($provinsi as $p)
+                            <option value="{{ $p }}" @selected($dipilih === $p)>{{ $p }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="peta-filter-aksi">
+                    <button type="submit">Terapkan</button>
+                    @if ($dipilih !== null)
+                        <a href="/peta">Bersihkan</a>
+                    @endif
+                </div>
+            </form>
+
+            @if ($dipilih !== null)
+                <p class="peta-aktif">
+                    Menampilkan museum di provinsi <strong>{{ $dipilih }}</strong>.
+                </p>
+            @endif
+
             <div id="peta-map" class="peta-map" role="region" aria-label="Peta lokasi museum di Sumatera"></div>
             <p id="peta-note" class="peta-note" role="status" hidden></p>
 
-            <h2>Daftar museum <span class="peta-count">({{ count($points) }})</span></h2>
+            <div class="peta-daftar-head">
+                <h2>
+                    Daftar museum <span class="peta-count">({{ count($points) }})</span>
+                </h2>
+                <p class="peta-daftar-sub">
+                    @if ($dipilih !== null)
+                        Hanya museum di {{ $dipilih }}. Pilih nama museum untuk membuka halaman detailnya.
+                    @else
+                        Pilih nama museum untuk membuka halaman detailnya.
+                    @endif
+                </p>
+            </div>
 
             @if (count($points) === 0)
-                <p class="peta-empty">Belum ada museum dengan koordinat di basis data.</p>
+                <p class="peta-empty">
+                    Belum ada museum berkoordinat di basis data
+                    @if ($dipilih !== null)
+                        untuk provinsi {{ $dipilih }}
+                    @endif
+                    .
+                </p>
             @else
                 <ul class="peta-list">
                     @foreach ($points as $titik)
                         <li>
-                            <a href="{{ url('/museum/' . $titik['slug']) }}">{{ $titik['nama'] }}</a>
-                            @if ($titik['kota'])
-                                <span class="peta-kota">{{ $titik['kota'] }}</span>
-                            @endif
-                            <span class="peta-koordinat">{{ number_format($titik['lat'], 4, '.', '') }}, {{ number_format($titik['lon'], 4, '.', '') }}</span>
+                            <a class="peta-item" href="/museum/{{ $titik['slug'] }}">
+                                <span class="peta-item-nama">{{ $titik['nama'] }}</span>
+                                @if ($titik['kota'])
+                                    <span class="peta-item-kota">{{ $titik['kota'] }}</span>
+                                @endif
+                                <span class="peta-item-aksi">Lihat museum <span aria-hidden="true">→</span></span>
+                            </a>
                         </li>
                     @endforeach
                 </ul>
             @endif
         @endif
-
-        {{-- Panel milik halaman ini sendiri: partials/query-panel sudah dihapus dari repo. --}}
-        <details class="peta-query">
-            <summary>Lihat query SPARQL halaman ini</summary>
-            <pre>{{ $query }}</pre>
-            <p>Museum yang koordinatnya kosong dilewati, tidak diganti 0.</p>
-        </details>
     </section>
 
     @unless ($error)
@@ -81,6 +119,8 @@
                     popupAnchor: [0, -10],
                 });
 
+                const penanda = [];
+
                 for (const p of points) {
                     // Popup dibuat dengan DOM, bukan HTML string, supaya nama museum tidak bisa menyisipkan markup.
                     const isi = document.createElement('div');
@@ -101,7 +141,14 @@
                     tautan.textContent = 'Lihat museum';
                     isi.appendChild(tautan);
 
-                    L.marker([p.lat, p.lon], { icon: ikon, title: p.nama }).addTo(map).bindPopup(isi);
+                    penanda.push(L.marker([p.lat, p.lon], { icon: ikon, title: p.nama }).addTo(map).bindPopup(isi));
+                }
+
+                // Saat filter provinsi aktif, peta dipusatkan ke museum yang tersisa
+                // supaya tidak tampak kosong di tengah Sumatera.
+                if (points.length > 0 && document.querySelector('.peta-aktif')) {
+                    const batas = L.latLngBounds(points.map((p) => [p.lat, p.lon]));
+                    map.fitBounds(batas, { padding: [48, 48], maxZoom: 10 });
                 }
             }
         </script>

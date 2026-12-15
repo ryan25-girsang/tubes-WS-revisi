@@ -16,17 +16,18 @@ use App\Services\FusekiClient;
  */
 class MapQueries
 {
-    /** Query mentah, juga dipakai panel query di halaman. */
+    /** Query mentah untuk mengambil titik peta. */
     public static function query(): string
     {
         return <<<'SPARQL'
 PREFIX sdp:  <https://museumsumatera.id/ontology#>
 PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
 
-SELECT DISTINCT ?museum ?nama ?lat ?lon ?kota WHERE {
+SELECT DISTINCT ?museum ?nama ?lat ?lon ?kota ?provinsi WHERE {
   ?museum a sdp:Museum ; rdfs:label|sdp:name ?nama ;
           sdp:latitude ?lat ; sdp:longitude ?lon .
   OPTIONAL { ?museum sdp:locatedInCity ?kotaNode . ?kotaNode rdfs:label|sdp:name ?kota . }
+  OPTIONAL { ?museum sdp:locatedInProvince ?provNode . ?provNode rdfs:label ?provinsi . }
 }
 ORDER BY LCASE(STR(?nama))
 SPARQL;
@@ -38,23 +39,68 @@ SPARQL;
      * Museum yang koordinatnya kosong atau tidak masuk akal dilewati,
      * tidak diganti 0: pin di laut lebih buruk daripada pin yang tidak muncul.
      *
-     * @return array<int, array{slug: string, nama: string, kota: ?string, lat: float, lon: float}>
+     * @param  string|null  $provinsi  saring ke satu provinsi; null/kosong = semua
+     * @return array<int, array{slug: string, nama: string, kota: ?string, provinsi: ?string, lat: float, lon: float}>
      *
      * @throws \RuntimeException kalau Fuseki tidak dapat dihubungi
      */
-    public static function points(FusekiClient $fuseki): array
+    public static function points(FusekiClient $fuseki, ?string $provinsi = null): array
     {
-        return self::normalize($fuseki->query(self::query()));
+        return self::normalize($fuseki->query(self::query()), $provinsi);
+    }
+
+    /**
+     * Daftar provinsi yang punya museum berkoordinat, diambil dari graf.
+     *
+     * Dipakai untuk mengisi pilihan filter. Sengaja dari graf, bukan daftar tetap
+     * di kode, supaya filter tidak pernah menawarkan provinsi yang tidak ada di data.
+     *
+     * @return array<int, string>
+     *
+     * @throws \RuntimeException kalau Fuseki tidak dapat dihubungi
+     */
+    public static function provinces(FusekiClient $fuseki): array
+    {
+        $rows = $fuseki->query(self::provincesQuery());
+
+        $daftar = [];
+        foreach ($rows as $row) {
+            $nama = trim($row['provinsi'] ?? '');
+            if ($nama !== '' && ! in_array($nama, $daftar, true)) {
+                $daftar[] = $nama;
+            }
+        }
+
+        sort($daftar);
+
+        return $daftar;
+    }
+
+    public static function provincesQuery(): string
+    {
+        return <<<'SPARQL'
+PREFIX sdp:  <https://museumsumatera.id/ontology#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+
+SELECT DISTINCT ?provinsi WHERE {
+  ?museum a sdp:Museum ; sdp:locatedInProvince ?provNode .
+  ?provNode rdfs:label ?provinsi .
+}
+ORDER BY LCASE(STR(?provinsi))
+SPARQL;
     }
 
     /**
      * Ubah baris hasil Fuseki menjadi titik peta yang bersih.
      *
      * @param  array<int, array<string, string>>  $rows
-     * @return array<int, array{slug: string, nama: string, kota: ?string, lat: float, lon: float}>
+     * @param  string|null  $provinsi  saring ke satu provinsi; null/kosong = semua
+     * @return array<int, array{slug: string, nama: string, kota: ?string, provinsi: ?string, lat: float, lon: float}>
      */
-    public static function normalize(array $rows): array
+    public static function normalize(array $rows, ?string $provinsi = null): array
     {
+        $saring = is_string($provinsi) ? mb_strtolower(trim($provinsi), 'UTF-8') : '';
+
         $points = [];
 
         foreach ($rows as $row) {
@@ -85,11 +131,20 @@ SPARQL;
             }
 
             $kota = trim($row['kota'] ?? '');
+            $wilayah = trim($row['provinsi'] ?? '');
+
+            // Saringan provinsi dilakukan di sini, bukan di SPARQL: query yang
+            // sama dipakai untuk mengisi daftar pilihan, dan hasilnya sudah
+            // terbatas 28 museum sehingga menyaring di PHP tidak membebani apa pun.
+            if ($saring !== '' && mb_strtolower($wilayah, 'UTF-8') !== $saring) {
+                continue;
+            }
 
             $points[$slug] = [
                 'slug' => $slug,
                 'nama' => $nama,
                 'kota' => $kota === '' ? null : $kota,
+                'provinsi' => $wilayah === '' ? null : $wilayah,
                 'lat' => $lat,
                 'lon' => $lon,
             ];
