@@ -34,7 +34,30 @@ class AskController extends Controller
             'pertanyaan' => $pertanyaan,
             'hasil' => $hasil,
             'contoh' => $this->contohPertanyaan(),
+            'mampu' => $this->kemampuan(),
         ]);
+    }
+
+    /**
+     * Enam pola pertanyaan yang dikenali Nl2Sparql, masing-masing dengan contoh
+     * yang bisa diklik.
+     *
+     * Daftar ini menggantikan bagian "Bagaimana jawabannya dijaga" yang dulu ada
+     * di halaman: alih-alih menjelaskan cara kerja internal, pengunjung melihat
+     * langsung apa yang bisa ditanyakan.
+     *
+     * @return array<int, array{pola: string, contoh: string}>
+     */
+    private function kemampuan(): array
+    {
+        return [
+            ['pola' => 'Museum di satu provinsi', 'contoh' => 'museum di Aceh'],
+            ['pola' => 'Museum dengan tema tertentu', 'contoh' => 'museum tema etnografi'],
+            ['pola' => 'Jumlah museum per provinsi', 'contoh' => 'jumlah museum per provinsi'],
+            ['pola' => 'Provinsi dengan museum terbanyak', 'contoh' => 'provinsi dengan museum terbanyak'],
+            ['pola' => 'Tahun berdiri satu museum', 'contoh' => 'kapan Museum Negeri Aceh berdiri'],
+            ['pola' => 'Museum yang terkait dengan museum lain', 'contoh' => 'museum yang terkait dengan Museum Negeri Jambi'],
+        ];
     }
 
     private function hasilOffline(string $pertanyaan): array

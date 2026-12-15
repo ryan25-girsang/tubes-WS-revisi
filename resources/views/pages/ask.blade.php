@@ -41,34 +41,28 @@
             <section>
                 <p class="label">Jawaban</p>
                 <div class="tanya-jawaban">{!! \App\Support\JawabanTautan::render($hasil['jawaban'], $hasil['tautan'] ?? []) !!}</div>
+                @if (($hasil['tautan'] ?? []) !== [])
+                    <p class="tanya-petunjuk">Nama museum yang bergaris bawah bisa diklik untuk membuka halaman detailnya.</p>
+                @endif
             </section>
         </div>
     @endif
 
-    <section class="tanya-penjagaan">
-        <h2>Bagaimana jawabannya dijaga</h2>
-        <ol>
-            <li>
-                <strong>Skema dari graf.</strong> Hanya nama kelas dan properti yang ada di data
-                yang boleh dipakai. Properti karangan ditolak.
-            </li>
-            <li>
-                <strong>Guard sebelum eksekusi.</strong> Kueri wajib berbentuk
-                <code>SELECT</code>, wajib memakai <code>LIMIT</code> kecil, dan hanya boleh
-                menyebut IRI yang dikenal.
-            </li>
-            <li>
-                <strong>Jawaban dari data.</strong> Hasil kosong dijawab &ldquo;tidak ditemukan di
-                graf&rdquo; tanpa diserahkan ke model bahasa.
-            </li>
-            <li>
-                <strong>Sumber ditempel kode.</strong> IRI sumber diambil dari hasil kueri, bukan
-                dikarang.
-            </li>
-        </ol>
-        <p class="tanya-catatan">
-            Guard memeriksa bentuk kueri, bukan hak akses pengguna. Otorisasi dilakukan terpisah di
-            server.
+    <section class="tanya-mampu">
+        <h2>Yang bisa ditanyakan</h2>
+        <p class="tanya-mampu-sub">
+            Halaman ini mengenali enam bentuk pertanyaan. Di luar itu, sistem menjawab jujur
+            bahwa pertanyaannya belum dikenali daripada menebak.
         </p>
+        <ul class="tanya-mampu-daftar">
+            @foreach ($mampu as $m)
+                <li>
+                    <a href="{{ route('ask.index', ['q' => $m['contoh']]) }}">
+                        <span class="tanya-mampu-pola">{{ $m['pola'] }}</span>
+                        <span class="tanya-mampu-contoh">{{ $m['contoh'] }}</span>
+                    </a>
+                </li>
+            @endforeach
+        </ul>
     </section>
 @endsection
